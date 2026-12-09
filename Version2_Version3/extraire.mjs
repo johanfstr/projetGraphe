@@ -130,8 +130,28 @@ for await (const ligne of lecteurStop) {
         stop_name: st.stop_name,
         stop_lat: parseFloat(st.stop_lat),
         stop_lon: parseFloat(st.stop_lon),
-        stop_parent_station: st.parent_station
+        stop_station: st.parent_station || st.stop_id,
     });
 }
 
 console.log(stops.size);
+
+const aretes = new Map();
+for (const [trip_id, arets] of stopTimes.entries()) {
+    const ligne = trips.get(trip_id);
+    for (let i = 0; i < arets.length - 1; i++) {
+        const depart = arets[i];
+        const arrivee = arets[i + 1];
+        const a = stops.get(depart.stop_id).stop_station;
+        const b = stops.get(arrivee.stop_id).stop_station;
+        if (a === b) continue;
+            const [stationA, stationB] = [a, b].sort();
+            const cle = `${stationA}|${stationB}|${ligne}`;
+        const duree = arrivee.arrival_time - depart.departure_time;
+
+        if (!aretes.has(cle)) 
+            aretes.set(cle, { stationA, stationB, ligne, durees: [] });
+            aretes.get(cle).durees.push(duree);
+        }
+}
+console.log(aretes.size);
