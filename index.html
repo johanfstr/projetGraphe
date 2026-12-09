@@ -1,28 +1,52 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Projet Graphe</title>
-  <!-- Tailwind CSS (CDN, aucune installation requise) -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Métro, Efrei, Dodo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-800">
-  <header class="bg-indigo-600 text-white shadow">
-    <div class="mx-auto flex max-w-5xl items-center justify-between p-4">
-      <h1 class="text-xl font-bold">Projet Graphe</h1>
-      <button id="theme-toggle" class="rounded bg-white/20 px-3 py-1 hover:bg-white/30">🌓</button>
-    </div>
-  </header>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <header class="panel-header">
+        <p class="surtitre">Réseau métropolitain &middot; Paris</p>
+        <h1>Métro, Efrei, Dodo</h1>
+        <div class="filet" aria-hidden="true"><span></span></div>
+      </header>
 
-  <main class="mx-auto max-w-5xl p-6">
-    <section class="rounded-lg bg-white p-6 shadow">
-      <h2 class="mb-2 text-lg font-semibold">Bienvenue</h2>
-      <p class="mb-4 text-slate-600">test</p>
-      <button id="counter" class="btn-primary">Clics : 0</button>
-    </section>
-  </main>
+      <div class="panel-corps">
+        <section class="bloc" id="bloc-itineraire">
+          <h2><span class="num">I</span>Itinéraire</h2>
+          <div class="bloc-contenu"></div>
+        </section>
+
+        <section class="bloc" id="bloc-acpm">
+          <h2><span class="num">II</span>Arbre couvrant minimal</h2>
+          <div class="bloc-contenu"></div>
+        </section>
+
+        <section class="bloc" id="bloc-connexite">
+          <h2><span class="num">III</span>Connexité du réseau</h2>
+          <div class="bloc-contenu"></div>
+        </section>
+      </div>
+
+      <footer class="panel-pied">
+        <span>Projet Graphe</span>
+        <button id="theme-toggle" class="lien-discret" type="button">Mode nuit</button>
+      </footer>
+    </aside>
+
+    <main class="carte">
+      <div id="map"></div>
+    </main>
+  </div>
 
   <script src="js/main.js"></script>
 </body>
