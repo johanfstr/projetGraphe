@@ -1,53 +1,719 @@
 ﻿<!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Métro, Efrei, Dodo</title>
+  <meta name="description" content="Exploration du réseau du métro parisien : itinéraires, connexité et arbre couvrant de poids minimum." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fca326'/%3E%3Cstop offset='.55' stop-color='%23fc6d26'/%3E%3Cstop offset='1' stop-color='%23e24329'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='url(%23g)'/%3E%3Cpath d='M9 23V11l7 8 7-8v12' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    // Applique le thème et les préférences avant le premier rendu (évite un flash de mauvais thème)
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem("med:preferences") || "{}");
+        var theme = p.theme || "systeme";
+        if (theme === "systeme") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        var html = document.documentElement;
+        html.classList.add("preload");
+        html.dataset.theme = theme;
+        if (p.guirlande === false) html.classList.add("sans-guirlande");
+        if (p.neige === false) html.classList.add("sans-neige");
+        if (p.mouvementReduit) html.classList.add("mouvement-reduit");
+        if (p.sidebarReduite) html.classList.add("sidebar-reduite-init");
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Source+Sans+3:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="css/style.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+  <script src="js/festif.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/demo.js" defer></script>
 </head>
 <body>
-  <div class="app">
-    <aside class="panel">
-      <header class="panel-header">
-        <p class="surtitre">Réseau métropolitain &middot; Paris</p>
-        <h1>Métro, Efrei, Dodo</h1>
-        <div class="filet" aria-hidden="true"><span></span></div>
-      </header>
+  <a class="skip-link" href="#drawer">Aller au panneau de commande</a>
 
-      <div class="panel-corps">
-        <section class="bloc" id="bloc-itineraire">
-          <h2><span class="num">I</span>Itinéraire</h2>
-          <div class="bloc-contenu"></div>
-        </section>
+  <!-- ===================================================================
+       Icônes (sprite SVG, 16 × 16, trait = currentColor)
+       =================================================================== -->
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="grad-logo" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fca326" />
+        <stop offset=".55" stop-color="#fc6d26" />
+        <stop offset="1" stop-color="#e24329" />
+      </linearGradient>
+      <path id="flocon-branche" d="M8 8V1.75M6.4 2.9 8 4.5l1.6-1.6" />
+    </defs>
+    <symbol id="logo" viewBox="0 0 32 32">
+      <rect x="2" y="5" width="25" height="25" rx="7" fill="url(#grad-logo)" />
+      <path d="M8.5 24.5v-10l6 7 6-7v10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <g class="logo-bonnet">
+        <path d="M15.6 10.4c.6-5 3.6-8.4 7.6-8.4 2.9 0 4.9 1.9 5.6 4.9l.5 3.5z" fill="#d7263d" />
+        <path d="M17.6 8.2c1-3.2 3-5 5.5-5.1" fill="none" stroke="#f26b7a" stroke-width="1" stroke-linecap="round" opacity=".7" />
+        <rect x="14.4" y="9.2" width="16.2" height="3.4" rx="1.7" fill="#fff" />
+        <circle cx="29.2" cy="6.3" r="2" fill="#fff" />
+      </g>
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.75" /><path d="m10.5 10.5 3.75 3.75" /></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M6.25 6.3a1.85 1.85 0 0 1 3.6.55c0 1.25-1.85 1.55-1.85 2.65" /><path d="M8 11.6v.05" stroke-width="2" /></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" /></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.25 9.9A5.5 5.5 0 0 1 6.1 2.75a5.5 5.5 0 1 0 7.15 7.15Z" /></symbol>
+    <symbol id="i-flocon" viewBox="0 0 16 16">
+      <use href="#flocon-branche" /><use href="#flocon-branche" transform="rotate(60 8 8)" /><use href="#flocon-branche" transform="rotate(120 8 8)" />
+      <use href="#flocon-branche" transform="rotate(180 8 8)" /><use href="#flocon-branche" transform="rotate(240 8 8)" /><use href="#flocon-branche" transform="rotate(300 8 8)" />
+    </symbol>
+    <symbol id="i-overview" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.1" /><rect x="9" y="2.25" width="4.75" height="4.75" rx="1.1" /><rect x="2.25" y="9" width="4.75" height="4.75" rx="1.1" /><rect x="9" y="9" width="4.75" height="4.75" rx="1.1" /></symbol>
+    <symbol id="i-route" viewBox="0 0 16 16"><circle cx="3.75" cy="12.25" r="1.75" /><circle cx="12.25" cy="3.75" r="1.75" /><path d="M5.5 12.25h4.75a2.25 2.25 0 0 0 0-4.5h-4.5a2.25 2.25 0 0 1 0-4.5h4.75" /></symbol>
+    <symbol id="i-graphe" viewBox="0 0 16 16"><circle cx="3.5" cy="4" r="1.75" /><circle cx="12.5" cy="4" r="1.75" /><circle cx="8" cy="12.5" r="1.75" /><path d="M5.25 4h5.5M4.35 5.55l2.8 5.4M11.65 5.55l-2.8 5.4" /></symbol>
+    <symbol id="i-arbre" viewBox="0 0 16 16"><circle cx="8" cy="3" r="1.5" /><circle cx="3.5" cy="8.5" r="1.5" /><circle cx="12.5" cy="8.5" r="1.5" /><circle cx="8.5" cy="13.5" r="1.5" /><path d="M7 4.15 4.5 7.35M9 4.15l2.5 3.2M11.55 9.75l-2.1 2.55" /></symbol>
+    <symbol id="i-carte" viewBox="0 0 16 16"><path d="m1.75 3.75 4-1.5 4.5 1.5 4-1.5v10l-4 1.5-4.5-1.5-4 1.5z" /><path d="M5.75 2.25v10M10.25 3.75v10" /></symbol>
+    <symbol id="i-donnees" viewBox="0 0 16 16"><ellipse cx="8" cy="3.75" rx="5.25" ry="1.75" /><path d="M2.75 3.75v8.5c0 .97 2.35 1.75 5.25 1.75s5.25-.78 5.25-1.75v-8.5" /><path d="M2.75 8c0 .97 2.35 1.75 5.25 1.75S13.25 8.97 13.25 8" /></symbol>
+    <symbol id="i-reglages" viewBox="0 0 16 16"><path d="M2 4h7M12 4h2M2 12h2M7 12h7M2 8h2.5M7.5 8H14" /><circle cx="10.5" cy="4" r="1.5" /><circle cx="5.5" cy="12" r="1.5" /><circle cx="6" cy="8" r="1.5" /></symbol>
+    <symbol id="i-reduire" viewBox="0 0 16 16"><path d="M8 4 4 8l4 4M12.5 4l-4 4 4 4" /></symbol>
+    <symbol id="i-chevron-bas" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></symbol>
+    <symbol id="i-chevron-droite" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4" /></symbol>
+    <symbol id="i-fermer" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" /></symbol>
+    <symbol id="i-inverser" viewBox="0 0 16 16"><path d="M5 13.25v-10.5M2.75 5 5 2.75 7.25 5M11 2.75v10.5M8.75 11 11 13.25 13.25 11" /></symbol>
+    <symbol id="i-horloge" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M8 4.75V8l2.25 1.5" /></symbol>
+    <symbol id="i-calendrier" viewBox="0 0 16 16"><rect x="2.25" y="3" width="11.5" height="10.75" rx="1.5" /><path d="M2.25 6.5h11.5M5.5 1.75v2.5M10.5 1.75v2.5" /></symbol>
+    <symbol id="i-lecture" viewBox="0 0 16 16"><path d="M5 3.25v9.5L12.5 8z" fill="currentColor" stroke-linejoin="round" /></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9" stroke-width="2" /></symbol>
+    <symbol id="i-premier" viewBox="0 0 16 16"><path d="M3.75 3.5v9" /><path d="M12.25 3.5 6.5 8l5.75 4.5z" fill="currentColor" stroke-linejoin="round" /></symbol>
+    <symbol id="i-precedent" viewBox="0 0 16 16"><path d="M10.75 3.5 5 8l5.75 4.5z" fill="currentColor" stroke-linejoin="round" /></symbol>
+    <symbol id="i-suivant" viewBox="0 0 16 16"><path d="M5.25 3.5 11 8l-5.75 4.5z" fill="currentColor" stroke-linejoin="round" /></symbol>
+    <symbol id="i-dernier" viewBox="0 0 16 16"><path d="M12.25 3.5v9" /><path d="M3.75 3.5 9.5 8l-5.75 4.5z" fill="currentColor" stroke-linejoin="round" /></symbol>
+    <symbol id="i-succes" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="m5.4 8.2 1.85 1.85L10.7 6.4" /></symbol>
+    <symbol id="i-echec" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="m6 6 4 4M10 6l-4 4" /></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M8 7.25v4" /><path d="M8 4.9v.05" stroke-width="2" /></symbol>
+    <symbol id="i-alerte" viewBox="0 0 16 16"><path d="M7.1 2.6a1.05 1.05 0 0 1 1.8 0l5.2 9.4a1.05 1.05 0 0 1-.9 1.55H2.8a1.05 1.05 0 0 1-.9-1.55z" /><path d="M8 6.5v3" /><path d="M8 11.3v.05" stroke-width="2" /></symbol>
+    <symbol id="i-cible" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.75" /><circle cx="8" cy="8" r="1.25" fill="currentColor" /><path d="M8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75" /></symbol>
+    <symbol id="i-couches" viewBox="0 0 16 16"><path d="M8 2.25 14 5.5 8 8.75 2 5.5z" /><path d="m2 8.5 6 3.25 6-3.25M2 11.25l6 3.25 6-3.25" /></symbol>
+    <symbol id="i-panneau" viewBox="0 0 16 16"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" /><path d="M9.75 2.25v11.5" /></symbol>
+    <symbol id="i-externe" viewBox="0 0 16 16"><path d="M9.25 2.25h4.5v4.5M13.75 2.25 7.5 8.5" /><path d="M11.75 9.5v3a1.25 1.25 0 0 1-1.25 1.25h-7a1.25 1.25 0 0 1-1.25-1.25v-7A1.25 1.25 0 0 1 3.5 4.25h3" /></symbol>
+    <symbol id="i-fichier" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v8.25a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z" /><path d="M9 1.75V5h3.25" /></symbol>
+    <symbol id="i-metro" viewBox="0 0 16 16"><rect x="3.5" y="1.75" width="9" height="10" rx="2.5" /><path d="M3.5 7h9M5.5 11.75 4 14.25M10.5 11.75l1.5 2.5" /><path d="M6 9.4v.05M10 9.4v.05" stroke-width="1.8" /></symbol>
+    <symbol id="i-correspondance" viewBox="0 0 16 16"><path d="M2.5 5.25h10.5M10.5 2.75 13 5.25l-2.5 2.5M13.5 10.75H3M5.5 8.25 3 10.75l2.5 2.5" /></symbol>
+    <symbol id="i-attente" viewBox="0 0 16 16"><path d="M4 1.75h8M4 14.25h8M5 1.75v2.4c0 1.6 3 2.6 3 3.85 0-1.25 3-2.25 3-3.85v-2.4M5 14.25v-2.4c0-1.6 3-2.6 3-3.85 0 1.25 3 2.25 3 3.85v2.4" /></symbol>
+    <symbol id="i-somme" viewBox="0 0 16 16"><path d="M12 3H4l4.25 5L4 13h8" /></symbol>
+    <symbol id="i-pmr" viewBox="0 0 16 16"><circle cx="7" cy="2.75" r="1.25" /><path d="M7 5v4.25h3.75l1.75 3.75M7 7h3.25" /><path d="M5.25 7.25a3.75 3.75 0 1 0 5 5" /></symbol>
+    <symbol id="i-clavier" viewBox="0 0 16 16"><rect x="1.5" y="3.75" width="13" height="8.5" rx="1.5" /><path d="M4.25 6.6v.05M6.75 6.6v.05M9.25 6.6v.05M11.75 6.6v.05" stroke-width="1.7" /><path d="M5 9.6h6" /></symbol>
+    <symbol id="i-oeil" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></symbol>
+    <symbol id="i-epingle" viewBox="0 0 16 16"><path d="M8 14.25s4.75-4.2 4.75-7.75a4.75 4.75 0 0 0-9.5 0C3.25 10.05 8 14.25 8 14.25z" /><circle cx="8" cy="6.5" r="1.6" /></symbol>
+    <symbol id="i-origine" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25" /><circle cx="8" cy="8" r="2" fill="currentColor" /></symbol>
+    <symbol id="i-recharger" viewBox="0 0 16 16"><path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3" /><path d="M12.25 1.75V4.6H9.4" /></symbol>
+    <symbol id="i-liste" viewBox="0 0 16 16"><path d="M5.75 4h7.5M5.75 8h7.5M5.75 12h7.5" /><path d="M2.75 4v.05M2.75 8v.05M2.75 12v.05" stroke-width="1.9" /></symbol>
+    <symbol id="i-pipeline" viewBox="0 0 16 16"><circle cx="3" cy="8" r="1.75" /><circle cx="8" cy="8" r="1.75" /><circle cx="13" cy="8" r="1.75" /><path d="M4.75 8h1.5M9.75 8h1.5" /></symbol>
+    <symbol id="i-dossier" viewBox="0 0 16 16"><path d="M1.75 4.25a1 1 0 0 1 1-1h3.1l1.4 1.5h6a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1z" /></symbol>
+    <symbol id="st-attente" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5" /></symbol>
+    <symbol id="st-encours" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M8 3.5a4.5 4.5 0 0 1 0 9z" fill="currentColor" stroke="none" /></symbol>
+    <symbol id="st-succes" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.25" fill="currentColor" stroke="none" /><path d="m5.1 8.15 1.95 1.95 3.85-4.1" fill="none" stroke="#fff" stroke-width="1.6" /></symbol>
+    <symbol id="st-echec" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.25" fill="currentColor" stroke="none" /><path d="m5.75 5.75 4.5 4.5M10.25 5.75l-4.5 4.5" fill="none" stroke="#fff" stroke-width="1.6" /></symbol>
+  </svg>
 
-        <section class="bloc" id="bloc-acpm">
-          <h2><span class="num">II</span>Arbre couvrant minimal</h2>
-          <div class="bloc-contenu"></div>
-        </section>
+  <!-- ===================================================================
+       En-tête : guirlande + barre supérieure
+       =================================================================== -->
+  <header class="app-header">
+    <div class="guirlande" id="guirlande" aria-hidden="true"></div>
 
-        <section class="bloc" id="bloc-connexite">
-          <h2><span class="num">III</span>Connexité du réseau</h2>
-          <div class="bloc-contenu"></div>
-        </section>
+    <div class="topbar">
+      <div class="topbar-gauche">
+        <button class="topbar-btn" id="btn-menu" type="button" aria-controls="sidebar" aria-expanded="true" data-tooltip="Afficher ou réduire le menu ([)">
+          <svg class="icon"><use href="#i-menu" /></svg>
+          <span class="topbar-btn-texte">Menu</span>
+        </button>
+        <a class="marque" href="#/overview" aria-label="Métro, Efrei, Dodo — vue d'ensemble">
+          <svg class="marque-logo"><use href="#logo" /></svg>
+          <span class="marque-nom">Métro, Efrei, Dodo</span>
+        </a>
+        <span class="pastille-noel" title="Édition de Noël">
+          <svg class="icon icon-xs"><use href="#i-flocon" /></svg>Noël
+        </span>
       </div>
 
-      <footer class="panel-pied">
-        <span>Projet Graphe</span>
-        <button id="theme-toggle" class="lien-discret" type="button">Mode nuit</button>
-      </footer>
-    </aside>
+      <div class="topbar-centre">
+        <div class="recherche-globale" id="recherche-globale">
+          <svg class="icon recherche-icone"><use href="#i-search" /></svg>
+          <input id="recherche-globale-champ" type="search" placeholder="Rechercher une station" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="recherche-globale-liste" aria-autocomplete="list" aria-label="Rechercher une station" />
+          <kbd class="kbd-indice" aria-hidden="true">/</kbd>
+          <ul class="menu-deroulant suggestions" id="recherche-globale-liste" role="listbox" hidden></ul>
+        </div>
+      </div>
 
-    <main class="carte">
-      <div id="map"></div>
-    </main>
+      <div class="topbar-droite">
+        <fieldset class="segmente segmente-sombre" aria-label="Version du projet">
+          <label data-tooltip="Durées entre stations (sans horaires)"><input type="radio" name="version" value="2" /><span>V2<small>Durées</small></span></label>
+          <label data-tooltip="Horaires, attentes et correspondances"><input type="radio" name="version" value="3" checked /><span>V3<small>Horaires</small></span></label>
+        </fieldset>
+        <span class="topbar-separateur" aria-hidden="true"></span>
+        <button class="topbar-icone" id="btn-festif" type="button" aria-pressed="true" data-tooltip="Effets festifs">
+          <svg class="icon"><use href="#i-flocon" /></svg>
+          <span class="sr-only">Effets festifs</span>
+        </button>
+        <button class="topbar-icone" id="btn-theme" type="button" data-tooltip="Passer en thème sombre">
+          <svg class="icon icon-theme-clair"><use href="#i-moon" /></svg>
+          <svg class="icon icon-theme-sombre"><use href="#i-sun" /></svg>
+          <span class="sr-only">Changer de thème</span>
+        </button>
+        <button class="topbar-icone" id="btn-aide" type="button" data-tooltip="Raccourcis clavier (?)">
+          <svg class="icon"><use href="#i-help" /></svg>
+          <span class="sr-only">Raccourcis clavier</span>
+        </button>
+        <a class="btn btn-clair btn-sm topbar-depot" href="https://github.com/johanfstr/projetGraphe" target="_blank" rel="noopener">
+          Dépôt <svg class="icon icon-xs"><use href="#i-externe" /></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================
+       Corps : carte plein cadre + barre latérale + panneau de commande
+       =================================================================== -->
+  <div class="app-corps" id="app-corps">
+
+    <div class="scene">
+      <div id="map" role="region" aria-label="Plan du métro"></div>
+      <canvas class="neige-chute" id="neige-chute" aria-hidden="true"></canvas>
+      <div class="congeres" aria-hidden="true">
+        <div class="congere congere-arriere"></div>
+        <div class="congere congere-avant"></div>
+      </div>
+      <div class="bandeau-selection" id="bandeau-selection" role="status" hidden>
+        <svg class="icon"><use href="#i-cible" /></svg>
+        <span id="bandeau-selection-texte">Cliquez sur une station pour définir le départ</span>
+        <button class="btn btn-sm btn-tertiaire-inverse" id="btn-annuler-selection" type="button">Annuler <kbd>Échap</kbd></button>
+      </div>
+    </div>
+
+    <!-- Barre latérale ------------------------------------------------ -->
+    <nav class="sidebar" id="sidebar" aria-label="Navigation principale">
+      <div class="sidebar-projet">
+        <span class="avatar-projet" aria-hidden="true">M</span>
+        <span class="sidebar-texte">
+          <strong>Projet Graphe</strong>
+          <small>Efrei · Théorie des graphes</small>
+        </span>
+      </div>
+
+      <div class="sidebar-defilement">
+        <ul class="nav">
+          <li><a class="nav-item" href="#/overview" data-panel="overview" data-tooltip="Vue d'ensemble"><svg class="icon"><use href="#i-overview" /></svg><span class="nav-texte">Vue d'ensemble</span></a></li>
+        </ul>
+
+        <p class="nav-section">Analyse</p>
+        <ul class="nav">
+          <li><a class="nav-item" href="#/itineraire" data-panel="itineraire" data-tooltip="Itinéraire"><svg class="icon"><use href="#i-route" /></svg><span class="nav-texte">Itinéraire</span><span class="badge badge-neutre nav-badge" data-nav-badge="itineraire" hidden></span></a></li>
+          <li><a class="nav-item" href="#/connexite" data-panel="connexite" data-tooltip="Connexité"><svg class="icon"><use href="#i-graphe" /></svg><span class="nav-texte">Connexité</span><span class="nav-statut" data-nav-statut="connexite" aria-hidden="true"></span></a></li>
+          <li><a class="nav-item" href="#/acpm" data-panel="acpm" data-tooltip="Arbre couvrant minimal"><svg class="icon"><use href="#i-arbre" /></svg><span class="nav-texte">Arbre couvrant</span><span class="nav-statut" data-nav-statut="acpm" aria-hidden="true"></span></a></li>
+        </ul>
+
+        <p class="nav-section">Réseau</p>
+        <ul class="nav">
+          <li><a class="nav-item" href="#/reseau" data-panel="reseau" data-tooltip="Lignes et stations"><svg class="icon"><use href="#i-carte" /></svg><span class="nav-texte">Lignes et stations</span><span class="badge badge-info nav-badge" data-stat="lignes">16</span></a></li>
+          <li><a class="nav-item" href="#/donnees" data-panel="donnees" data-tooltip="Données GTFS"><svg class="icon"><use href="#i-donnees" /></svg><span class="nav-texte">Données GTFS</span><span class="badge badge-info nav-badge">10</span></a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-pied">
+        <ul class="nav">
+          <li><a class="nav-item" href="#/parametres" data-panel="parametres" data-tooltip="Paramètres"><svg class="icon"><use href="#i-reglages" /></svg><span class="nav-texte">Paramètres</span></a></li>
+        </ul>
+        <button class="sidebar-reduire" id="btn-reduire" type="button" aria-controls="sidebar" aria-expanded="true">
+          <svg class="icon"><use href="#i-reduire" /></svg>
+          <span class="nav-texte">Réduire la barre latérale</span>
+        </button>
+      </div>
+    </nav>
+    <div class="voile" id="voile" hidden></div>
+
+    <!-- Barre de contexte (fil d'Ariane + outils carte) ---------------- -->
+    <div class="barre-contexte">
+      <nav class="fil-ariane" aria-label="Fil d'Ariane">
+        <ol>
+          <li><a href="#/overview"><svg class="fil-logo"><use href="#logo" /></svg>Projet Graphe</a></li>
+          <li><span id="fil-version">Version 3 · Horaires</span></li>
+          <li aria-current="page"><span id="fil-page">Vue d'ensemble</span></li>
+        </ol>
+      </nav>
+      <div class="barre-contexte-actions">
+        <span class="statut-graphe" id="statut-graphe" data-statut="attente">
+          <span class="statut-point" aria-hidden="true"></span>
+          <span id="statut-graphe-texte">Graphe non chargé</span>
+        </span>
+        <div class="groupe-btn">
+          <button class="btn btn-defaut btn-sm btn-icone" id="btn-recentrer" type="button" data-tooltip="Recentrer sur Paris">
+            <svg class="icon"><use href="#i-cible" /></svg><span class="sr-only">Recentrer la carte</span>
+          </button>
+          <div class="deroulant">
+            <button class="btn btn-defaut btn-sm" id="btn-couches" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu-couches">
+              <svg class="icon"><use href="#i-couches" /></svg>Couches<svg class="icon icon-chevron"><use href="#i-chevron-bas" /></svg>
+            </button>
+            <div class="menu-deroulant menu-couches" id="menu-couches" hidden>
+              <p class="menu-titre">Afficher sur la carte</p>
+              <label class="menu-case"><input type="checkbox" class="case" data-couche="lignes" checked /><span>Tracés des lignes</span></label>
+              <label class="menu-case"><input type="checkbox" class="case" data-couche="stations" checked /><span>Stations</span></label>
+              <label class="menu-case"><input type="checkbox" class="case" data-couche="noms" checked /><span>Noms des stations</span></label>
+              <hr class="menu-separateur" />
+              <label class="menu-case"><input type="checkbox" class="case" data-couche="itineraire" checked /><span>Itinéraire calculé</span></label>
+              <label class="menu-case"><input type="checkbox" class="case" data-couche="acpm" checked /><span>Arbre couvrant</span></label>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-defaut btn-sm btn-icone" id="btn-panneau" type="button" aria-controls="drawer" aria-expanded="true" data-tooltip="Masquer le panneau (])">
+          <svg class="icon"><use href="#i-panneau" /></svg><span class="sr-only">Afficher ou masquer le panneau</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Panneau de commande rétractable -------------------------------- -->
+    <aside class="drawer" id="drawer" aria-labelledby="drawer-titre" tabindex="-1">
+      <header class="drawer-entete">
+        <div class="drawer-titres">
+          <p class="drawer-surtitre" id="drawer-surtitre">Projet</p>
+          <h1 class="drawer-titre" id="drawer-titre">Vue d'ensemble</h1>
+        </div>
+        <button class="btn-fantome btn-icone" id="btn-fermer-drawer" type="button" data-tooltip="Fermer le panneau (])">
+          <svg class="icon"><use href="#i-fermer" /></svg><span class="sr-only">Fermer le panneau</span>
+        </button>
+      </header>
+
+      <div class="drawer-corps" id="drawer-corps">
+
+        <!-- ============ Vue d'ensemble ============ -->
+        <section class="panneau" data-panel="overview" data-titre="Vue d'ensemble" data-surtitre="Projet">
+          <div class="projet-entete">
+            <svg class="projet-logo"><use href="#logo" /></svg>
+            <div>
+              <h2 class="projet-nom">Métro, Efrei, Dodo</h2>
+              <p class="texte-discret">Données GTFS IDFM · 02/03/2024</p>
+            </div>
+          </div>
+
+          <ul class="projet-stats">
+            <li><svg class="icon"><use href="#i-metro" /></svg><strong data-stat="stations">—</strong> stations</li>
+            <li><svg class="icon"><use href="#i-graphe" /></svg><strong data-stat="aretes">—</strong> arêtes</li>
+            <li><svg class="icon"><use href="#i-carte" /></svg><strong data-stat="lignes">16</strong> lignes</li>
+            <li><svg class="icon"><use href="#i-correspondance" /></svg><strong data-stat="correspondances">—</strong> correspondances</li>
+          </ul>
+
+          <p class="projet-description">
+            Exploration du réseau du métro parisien modélisé comme un graphe pondéré&nbsp;: recherche du plus court
+            chemin, vérification de la connexité et construction de l'arbre couvrant de poids minimum.
+          </p>
+
+          <div class="badges-statut">
+            <span class="badge-double"><span>graphe</span><span data-badge="graphe" data-statut="attente">en attente</span></span>
+            <span class="badge-double"><span>connexité</span><span data-badge="connexite" data-statut="attente">inconnue</span></span>
+            <span class="badge-double"><span>ACPM</span><span data-badge="acpm" data-statut="attente">non calculé</span></span>
+          </div>
+
+          <div class="barre-lignes" id="barre-lignes" aria-label="Répartition des stations par ligne"></div>
+
+          <h3 class="titre-section">Construction du graphe</h3>
+          <ol class="etapes-construction" id="etapes-construction">
+            <li data-etape="lignes"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Lignes de métro</strong><span>routes.txt · route_type = 1</span></div></li>
+            <li data-etape="stations"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Stations (sommets)</strong><span>stops.txt · regroupement par station parente</span></div></li>
+            <li data-etape="aretes"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Connexions (arêtes)</strong><span>trips.txt + stop_times.txt · arrêts successifs</span></div></li>
+            <li data-etape="poids"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Pondération</strong><span>durées de parcours entre stations</span></div></li>
+            <li data-etape="correspondances"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Correspondances</strong><span>transfers.txt · temps de changement</span></div></li>
+            <li data-etape="branches"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Terminus et branchements</strong><span>lignes 7, 13 et branches</span></div></li>
+          </ol>
+
+          <h3 class="titre-section">Actions rapides</h3>
+          <div class="actions-rapides">
+            <a class="action-carte" href="#/itineraire">
+              <span class="action-icone action-bleu"><svg class="icon"><use href="#i-route" /></svg></span>
+              <span><strong>Calculer un itinéraire</strong><small>Plus court chemin (Dijkstra)</small></span>
+              <svg class="icon action-chevron"><use href="#i-chevron-droite" /></svg>
+            </a>
+            <a class="action-carte" href="#/connexite">
+              <span class="action-icone action-vert"><svg class="icon"><use href="#i-graphe" /></svg></span>
+              <span><strong>Vérifier la connexité</strong><small>Parcours en largeur ou en profondeur</small></span>
+              <svg class="icon action-chevron"><use href="#i-chevron-droite" /></svg>
+            </a>
+            <a class="action-carte" href="#/acpm">
+              <span class="action-icone action-violet"><svg class="icon"><use href="#i-arbre" /></svg></span>
+              <span><strong>Construire l'ACPM</strong><small>Prim ou Kruskal, pas à pas</small></span>
+              <svg class="icon action-chevron"><use href="#i-chevron-droite" /></svg>
+            </a>
+          </div>
+        </section>
+
+        <!-- ============ Itinéraire ============ -->
+        <section class="panneau" data-panel="itineraire" data-titre="Itinéraire" data-surtitre="Analyse" hidden>
+          <form class="form-itineraire" id="form-itineraire" novalidate autocomplete="off">
+            <div class="trajet-champs">
+              <div class="trajet-rail" aria-hidden="true">
+                <span class="rail-depart"></span><span class="rail-trait"></span><svg class="icon rail-arrivee"><use href="#i-epingle" /></svg>
+              </div>
+
+              <div class="trajet-pile">
+                <div class="champ champ-station" data-champ="depart">
+                  <label class="champ-label" for="depart">Départ</label>
+                  <div class="groupe-saisie">
+                    <input class="saisie" id="depart" name="depart" type="text" placeholder="Station de départ" spellcheck="false"
+                           role="combobox" aria-expanded="false" aria-controls="depart-liste" aria-autocomplete="list" aria-describedby="depart-erreur" />
+                    <button class="saisie-action" type="button" data-choisir="depart" data-tooltip="Choisir sur la carte">
+                      <svg class="icon"><use href="#i-cible" /></svg><span class="sr-only">Choisir le départ sur la carte</span>
+                    </button>
+                  </div>
+                  <ul class="menu-deroulant suggestions" id="depart-liste" role="listbox" hidden></ul>
+                  <p class="champ-erreur" id="depart-erreur" hidden></p>
+                </div>
+
+                <div class="champ champ-station" data-champ="arrivee">
+                  <label class="champ-label" for="arrivee">Arrivée</label>
+                  <div class="groupe-saisie">
+                    <input class="saisie" id="arrivee" name="arrivee" type="text" placeholder="Station d'arrivée" spellcheck="false"
+                           role="combobox" aria-expanded="false" aria-controls="arrivee-liste" aria-autocomplete="list" aria-describedby="arrivee-erreur" />
+                    <button class="saisie-action" type="button" data-choisir="arrivee" data-tooltip="Choisir sur la carte">
+                      <svg class="icon"><use href="#i-cible" /></svg><span class="sr-only">Choisir l'arrivée sur la carte</span>
+                    </button>
+                  </div>
+                  <ul class="menu-deroulant suggestions" id="arrivee-liste" role="listbox" hidden></ul>
+                  <p class="champ-erreur" id="arrivee-erreur" hidden></p>
+                </div>
+              </div>
+
+              <button class="btn btn-defaut btn-icone btn-inverser" id="btn-inverser" type="button" data-tooltip="Inverser départ et arrivée">
+                <svg class="icon"><use href="#i-inverser" /></svg><span class="sr-only">Inverser départ et arrivée</span>
+              </button>
+            </div>
+
+            <!-- Version 3 uniquement : date et heure -->
+            <div class="repliable est-ouvert" data-seulement="v3">
+              <div class="repliable-contenu">
+                <div class="bloc-horaire">
+                  <fieldset class="segmente segmente-bloc" aria-label="Type d'horaire">
+                    <label><input type="radio" name="typeHoraire" value="depart" checked /><span>Partir à</span></label>
+                    <label><input type="radio" name="typeHoraire" value="arrivee" /><span>Arriver avant<em class="badge badge-bonus">Bonus</em></span></label>
+                  </fieldset>
+                  <div class="ligne-champs">
+                    <div class="champ">
+                      <label class="champ-label" for="date">Date</label>
+                      <div class="groupe-saisie avec-icone">
+                        <svg class="icon saisie-icone"><use href="#i-calendrier" /></svg>
+                        <input class="saisie" id="date" name="date" type="date" min="2024-02-27" max="2024-03-30" value="2024-03-04" required />
+                      </div>
+                    </div>
+                    <div class="champ">
+                      <label class="champ-label" for="heure">Heure</label>
+                      <div class="groupe-saisie avec-icone">
+                        <svg class="icon saisie-icone"><use href="#i-horloge" /></svg>
+                        <input class="saisie" id="heure" name="heure" type="time" value="08:30" step="60" required />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="champ-aide"><svg class="icon icon-xs"><use href="#i-info" /></svg>Horaires GTFS valables du 27/02/2024 au 30/03/2024.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Options avancées -->
+            <div class="options">
+              <button class="options-bascule" id="btn-options" type="button" aria-expanded="false" aria-controls="options-contenu">
+                <svg class="icon icon-chevron"><use href="#i-chevron-droite" /></svg>Options de recherche
+                <span class="options-resume" id="options-resume">Le plus rapide</span>
+              </button>
+              <div class="repliable" id="options-contenu">
+                <div class="repliable-contenu">
+                  <div class="options-corps">
+                    <fieldset class="groupe-radio">
+                      <legend class="champ-label">Critère d'optimisation</legend>
+                      <label class="choix"><input type="radio" class="radio" name="critere" value="duree" checked /><span><strong>Le plus rapide</strong><small>Minimise la durée totale du trajet</small></span></label>
+                      <label class="choix"><input type="radio" class="radio" name="critere" value="correspondances" /><span><strong>Moins de correspondances</strong><small>Pénalise chaque changement de ligne</small></span></label>
+                    </fieldset>
+                    <label class="choix"><input type="checkbox" class="case" name="pmr" /><span><strong>Stations accessibles (PMR) <em class="badge badge-bonus">Bonus</em></strong><small>Uniquement les stations avec accès fauteuil</small></span></label>
+                    <label class="choix"><input type="checkbox" class="case" name="alternatives" /><span><strong>Proposer plusieurs itinéraires <em class="badge badge-bonus">Bonus</em></strong><small>Jusqu'à trois alternatives</small></span></label>
+                    <label class="choix"><input type="checkbox" class="case" name="rer" /><span><strong>Inclure le RER <em class="badge badge-bonus">Bonus</em></strong><small>Ajoute les lignes RER au graphe</small></span></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn btn-primaire btn-bloc" id="btn-rechercher" type="submit">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-texte">Rechercher l'itinéraire</span>
+            </button>
+          </form>
+
+          <div class="resultats" id="resultats-itineraire" aria-live="polite">
+            <div class="etat-vide" data-etat="vide">
+              <svg class="illustration" viewBox="0 0 160 112" aria-hidden="true">
+                <ellipse cx="80" cy="102" rx="56" ry="5" class="illu-ombre" />
+                <path d="M20 98h120" class="illu-rail" />
+                <rect x="46" y="22" width="68" height="72" rx="16" class="illu-caisse" />
+                <rect x="55" y="32" width="50" height="26" rx="7" class="illu-vitre" />
+                <path d="M62 38h14" class="illu-reflet" />
+                <circle cx="80" cy="71" r="7.5" class="illu-ligne" />
+                <text x="80" y="74.5" text-anchor="middle" class="illu-ligne-num">7</text>
+                <circle cx="60" cy="80" r="4" class="illu-phare" />
+                <circle cx="100" cy="80" r="4" class="illu-phare" />
+                <path d="M58 94l-6 6M102 94l6 6" class="illu-rail" />
+                <path d="M42 27c1-7 8-10 14-7 3-6 12-7 16-2 5-5 15-4 18 2 5-3 13-1 16 4 5-1 10 2 10 7-2 3-6 3-8 1-3 3-8 3-11 0-4 3-10 3-13 0-4 3-10 3-14 0-4 3-10 3-13 0-3 2-8 2-10-1-3 2-6 1-5-4z" class="illu-neige" />
+                <circle cx="28" cy="34" r="2.2" class="illu-flocon" />
+                <circle cx="136" cy="24" r="2.8" class="illu-flocon" />
+                <circle cx="128" cy="58" r="1.8" class="illu-flocon" />
+                <circle cx="22" cy="66" r="1.6" class="illu-flocon" />
+              </svg>
+              <h2>Où allez-vous&nbsp;?</h2>
+              <p>Choisissez une station de départ et d'arrivée, dans le formulaire ou directement sur la carte.</p>
+            </div>
+
+            <div class="squelettes" data-etat="chargement" hidden>
+              <div class="squelette-carte"><span class="sq sq-l"></span><span class="sq sq-m"></span><span class="sq sq-s"></span></div>
+              <div class="squelette-carte"><span class="sq sq-m"></span><span class="sq sq-l"></span></div>
+              <div class="squelette-carte"><span class="sq sq-s"></span><span class="sq sq-m"></span></div>
+            </div>
+
+            <div class="alerte alerte-danger" data-etat="erreur" role="alert" hidden>
+              <svg class="icon"><use href="#i-alerte" /></svg>
+              <div><strong>Aucun itinéraire trouvé</strong><p data-message></p></div>
+            </div>
+
+            <div data-etat="resultat" hidden>
+              <div class="alternatives" id="alternatives" role="tablist" aria-label="Itinéraires proposés" hidden></div>
+              <div id="itineraire-detail"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ Connexité ============ -->
+        <section class="panneau" data-panel="connexite" data-titre="Connexité du réseau" data-surtitre="Analyse" hidden>
+          <p class="panneau-intro">Vérifie qu'il existe un chemin entre toute paire de stations&nbsp;: le graphe est connexe si un seul parcours atteint tous les sommets.</p>
+
+          <div class="champ">
+            <span class="champ-label" id="label-parcours">Algorithme de parcours</span>
+            <fieldset class="segmente segmente-bloc" aria-labelledby="label-parcours">
+              <label><input type="radio" name="parcours" value="bfs" checked /><span>Largeur (BFS)</span></label>
+              <label><input type="radio" name="parcours" value="dfs" /><span>Profondeur (DFS)</span></label>
+            </fieldset>
+          </div>
+
+          <button class="btn btn-primaire btn-bloc" id="btn-connexite" type="button">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-texte">Vérifier la connexité</span>
+          </button>
+
+          <div class="resultats" id="resultats-connexite" aria-live="polite">
+            <div class="etat-vide etat-vide-compact" data-etat="vide">
+              <span class="etat-vide-icone"><svg class="icon"><use href="#i-graphe" /></svg></span>
+              <p>Aucune vérification effectuée pour le moment.</p>
+            </div>
+            <div data-etat="chargement" hidden>
+              <div class="progression-texte"><span>Parcours du graphe…</span><span class="texte-discret" data-progression-texte></span></div>
+              <div class="progression progression-indeterminee"><span></span></div>
+            </div>
+            <div data-etat="resultat" hidden>
+              <div class="alerte" data-connexite-alerte>
+                <svg class="icon"><use href="#i-succes" /></svg>
+                <div><strong data-connexite-titre></strong><p data-connexite-texte></p></div>
+              </div>
+              <dl class="grille-stats">
+                <div><dt>Sommets atteints</dt><dd data-connexite="atteints">—</dd></div>
+                <div><dt>Composantes</dt><dd data-connexite="composantes">—</dd></div>
+                <div><dt>Arêtes parcourues</dt><dd data-connexite="aretes">—</dd></div>
+                <div><dt>Temps de calcul</dt><dd data-connexite="temps">—</dd></div>
+              </dl>
+              <div class="carte-liste" data-connexite-composantes hidden>
+                <div class="carte-liste-entete">Composantes connexes</div>
+                <ul></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="encart">
+            <h3><svg class="icon"><use href="#i-info" /></svg>Complexité</h3>
+            <p><code>O(V + E)</code> — chaque sommet est visité une fois et chaque arête examinée au plus deux fois (graphe non orienté, liste d'adjacence).</p>
+          </div>
+        </section>
+
+        <!-- ============ ACPM ============ -->
+        <section class="panneau" data-panel="acpm" data-titre="Arbre couvrant minimal" data-surtitre="Analyse" hidden>
+          <p class="panneau-intro">Arbre couvrant de poids minimum calculé sur le graphe statique, non orienté et pondéré par les durées de parcours.</p>
+
+          <div class="champ">
+            <span class="champ-label" id="label-algo-acpm">Algorithme</span>
+            <fieldset class="segmente segmente-bloc" aria-labelledby="label-algo-acpm">
+              <label><input type="radio" name="algoAcpm" value="prim" checked /><span>Prim</span></label>
+              <label><input type="radio" name="algoAcpm" value="kruskal" /><span>Kruskal</span></label>
+            </fieldset>
+            <p class="champ-aide" id="acpm-complexite"><code>O(E log V)</code> avec un tas binaire.</p>
+          </div>
+
+          <button class="btn btn-primaire btn-bloc" id="btn-acpm" type="button">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-texte">Construire l'ACPM</span>
+          </button>
+
+          <dl class="grille-stats">
+            <div class="stat-accent"><dt>Poids total</dt><dd data-acpm="poids">—</dd></div>
+            <div><dt>Arêtes retenues</dt><dd data-acpm="aretes">—</dd></div>
+            <div><dt>Sommets couverts</dt><dd data-acpm="sommets">—</dd></div>
+            <div><dt>Arêtes examinées</dt><dd data-acpm="examinees">—</dd></div>
+          </dl>
+
+          <div class="lecteur" id="lecteur-acpm" data-actif="false">
+            <div class="lecteur-entete">
+              <span class="lecteur-titre"><svg class="icon"><use href="#i-liste" /></svg>Construction pas à pas</span>
+              <span class="lecteur-etape">Étape <strong data-lecteur="index">0</strong> / <span data-lecteur="total">0</span></span>
+            </div>
+            <div class="progression" role="progressbar" aria-label="Avancement de la construction" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-lecteur="barre"></span></div>
+            <div class="lecteur-meta"><span>Poids cumulé</span><strong data-lecteur="cumul">—</strong></div>
+            <div class="lecteur-controles">
+              <div class="lecteur-boutons">
+                <button class="btn-fantome btn-icone" type="button" data-lecteur-action="premier" data-tooltip="Début" disabled><svg class="icon"><use href="#i-premier" /></svg><span class="sr-only">Revenir au début</span></button>
+                <button class="btn-fantome btn-icone" type="button" data-lecteur-action="precedent" data-tooltip="Étape précédente" disabled><svg class="icon"><use href="#i-precedent" /></svg><span class="sr-only">Étape précédente</span></button>
+                <button class="btn-lecture" type="button" data-lecteur-action="lecture" data-tooltip="Lecture" disabled>
+                  <svg class="icon icon-lecture"><use href="#i-lecture" /></svg><svg class="icon icon-pause"><use href="#i-pause" /></svg><span class="sr-only">Lecture ou pause</span>
+                </button>
+                <button class="btn-fantome btn-icone" type="button" data-lecteur-action="suivant" data-tooltip="Étape suivante" disabled><svg class="icon"><use href="#i-suivant" /></svg><span class="sr-only">Étape suivante</span></button>
+                <button class="btn-fantome btn-icone" type="button" data-lecteur-action="dernier" data-tooltip="Arbre complet" disabled><svg class="icon"><use href="#i-dernier" /></svg><span class="sr-only">Aller à la fin</span></button>
+              </div>
+              <label class="vitesse">
+                <span class="sr-only">Vitesse de lecture</span>
+                <select class="saisie saisie-sm" id="vitesse-acpm" disabled>
+                  <option value="0.5">0,5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                  <option value="10">10×</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="tableau-cadre">
+            <table class="tableau tableau-etapes">
+              <thead><tr><th scope="col">#</th><th scope="col">Arête sélectionnée</th><th scope="col" class="num">Poids</th></tr></thead>
+              <tbody id="acpm-etapes">
+                <tr class="ligne-vide"><td colspan="3">Les arêtes apparaîtront ici au fil de la construction.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ Réseau ============ -->
+        <section class="panneau" data-panel="reseau" data-titre="Lignes et stations" data-surtitre="Réseau" hidden>
+          <div class="onglets" role="tablist" aria-label="Réseau">
+            <button class="onglet" type="button" role="tab" id="onglet-lignes" aria-controls="vue-lignes" aria-selected="true">Lignes <span class="badge badge-neutre" data-stat="lignes">16</span></button>
+            <button class="onglet" type="button" role="tab" id="onglet-stations" aria-controls="vue-stations" aria-selected="false" tabindex="-1">Stations <span class="badge badge-neutre" data-stat="stations">—</span></button>
+          </div>
+
+          <div class="vue-onglet" id="vue-lignes" role="tabpanel" aria-labelledby="onglet-lignes">
+            <div class="barre-outils">
+              <span class="texte-discret">Métro · RATP</span>
+              <div class="groupe-btn">
+                <button class="btn btn-defaut btn-sm" type="button" data-lignes-tout="true">Tout afficher</button>
+                <button class="btn btn-defaut btn-sm" type="button" data-lignes-tout="false">Tout masquer</button>
+              </div>
+            </div>
+            <ul class="liste-lignes" id="liste-lignes"></ul>
+          </div>
+
+          <div class="vue-onglet" id="vue-stations" role="tabpanel" aria-labelledby="onglet-stations" hidden>
+            <div class="groupe-saisie avec-icone">
+              <svg class="icon saisie-icone"><use href="#i-search" /></svg>
+              <input class="saisie" id="filtre-stations" type="search" placeholder="Filtrer les stations" autocomplete="off" aria-label="Filtrer les stations" />
+            </div>
+            <ul class="liste-stations" id="liste-stations"></ul>
+            <div class="etat-vide etat-vide-compact" id="stations-vide">
+              <span class="etat-vide-icone"><svg class="icon"><use href="#i-metro" /></svg></span>
+              <p><strong>Aucune station chargée</strong><br />Les stations apparaîtront ici après l'extraction des données GTFS.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ Données GTFS ============ -->
+        <section class="panneau" data-panel="donnees" data-titre="Données GTFS" data-surtitre="Réseau" hidden>
+          <div class="carte-bloc">
+            <div class="carte-bloc-entete">
+              <span><svg class="icon"><use href="#i-pipeline" /></svg>Pipeline de prétraitement</span>
+              <span class="badge-double badge-double-sm"><span>pipeline</span><span data-badge="pipeline" data-statut="attente">en attente</span></span>
+            </div>
+            <ol class="pipeline" id="pipeline">
+              <li data-job="lecture"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Lecture</span></li>
+              <li data-job="filtrage"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Filtrage</span></li>
+              <li data-job="graphe"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Graphe</span></li>
+              <li data-job="horaires" data-seulement-inline="v3"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Horaires</span></li>
+            </ol>
+          </div>
+
+          <div class="tableau-cadre tableau-cadre-libre">
+            <table class="tableau tableau-fichiers">
+              <thead><tr><th scope="col">Fichier</th><th scope="col">Rôle</th><th scope="col" class="num">Statut</th></tr></thead>
+              <tbody id="fichiers-gtfs"></tbody>
+            </table>
+          </div>
+
+          <p class="champ-aide">
+            <svg class="icon icon-xs"><use href="#i-info" /></svg>
+            Source&nbsp;: <a class="lien" href="https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/information/" target="_blank" rel="noopener">Île-de-France Mobilités</a> — export du 02/03/2024.
+          </p>
+        </section>
+
+        <!-- ============ Paramètres ============ -->
+        <section class="panneau" data-panel="parametres" data-titre="Paramètres" data-surtitre="Préférences" hidden>
+          <h3 class="titre-section titre-section-haut">Apparence</h3>
+          <fieldset class="cartes-theme" aria-label="Thème">
+            <label class="carte-theme"><input type="radio" name="theme" value="light" /><span class="apercu apercu-clair" aria-hidden="true"><i></i><b></b></span><span>Clair</span></label>
+            <label class="carte-theme"><input type="radio" name="theme" value="dark" /><span class="apercu apercu-sombre" aria-hidden="true"><i></i><b></b></span><span>Sombre</span></label>
+            <label class="carte-theme"><input type="radio" name="theme" value="systeme" checked /><span class="apercu apercu-systeme" aria-hidden="true"><i></i><b></b></span><span>Système</span></label>
+          </fieldset>
+
+          <h3 class="titre-section">Effets de saison</h3>
+          <div class="liste-reglages">
+            <label class="reglage"><span><strong>Guirlande lumineuse</strong><small>Ampoules néon animées en haut de l'écran</small></span><input type="checkbox" class="interrupteur" id="pref-guirlande" checked /></label>
+            <label class="reglage"><span><strong>Neige</strong><small>Flocons et congères sur la carte</small></span><input type="checkbox" class="interrupteur" id="pref-neige" checked /></label>
+          </div>
+
+          <h3 class="titre-section">Accessibilité et carte</h3>
+          <div class="liste-reglages">
+            <label class="reglage"><span><strong>Réduire les animations</strong><small>Désactive les transitions et les effets animés</small></span><input type="checkbox" class="interrupteur" id="pref-mouvement" /></label>
+            <label class="reglage"><span><strong>Noms des stations</strong><small>Étiquettes affichées à partir du zoom 13</small></span><input type="checkbox" class="interrupteur" id="pref-noms" checked /></label>
+          </div>
+
+          <button class="btn btn-defaut btn-bloc" type="button" data-ouvrir-aide>
+            <svg class="icon"><use href="#i-clavier" /></svg>Raccourcis clavier
+          </button>
+        </section>
+      </div>
+    </aside>
   </div>
 
-  <script src="js/main.js"></script>
+  <!-- Modale : raccourcis clavier -->
+  <div class="modale-fond" id="modale-aide" hidden>
+    <div class="modale" role="dialog" aria-modal="true" aria-labelledby="modale-aide-titre">
+      <header class="modale-entete">
+        <h2 id="modale-aide-titre">Raccourcis clavier</h2>
+        <button class="btn-fantome btn-icone" type="button" data-fermer-modale><svg class="icon"><use href="#i-fermer" /></svg><span class="sr-only">Fermer</span></button>
+      </header>
+      <div class="modale-corps">
+        <table class="tableau tableau-raccourcis">
+          <tbody>
+            <tr><td><kbd>/</kbd></td><td>Rechercher une station</td></tr>
+            <tr><td><kbd>[</kbd></td><td>Réduire ou étendre la barre latérale</td></tr>
+            <tr><td><kbd>]</kbd></td><td>Afficher ou masquer le panneau</td></tr>
+            <tr><td><kbd>i</kbd></td><td>Itinéraire</td></tr>
+            <tr><td><kbd>c</kbd></td><td>Connexité</td></tr>
+            <tr><td><kbd>a</kbd></td><td>Arbre couvrant minimal</td></tr>
+            <tr><td><kbd>Espace</kbd></td><td>Lecture / pause de l'ACPM</td></tr>
+            <tr><td><kbd>Échap</kbd></td><td>Fermer un menu, annuler la sélection</td></tr>
+            <tr><td><kbd>?</kbd></td><td>Afficher cette aide</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="infobulle" id="infobulle" role="tooltip" hidden></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
 </body>
 </html>
