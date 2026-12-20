@@ -1,6 +1,7 @@
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
 import { writeFile } from 'node:fs/promises';
+import  { estConnexe } from './connexite.js';
 
 function extraire(ligne) {
     const champs = [];
@@ -199,3 +200,11 @@ const graphe = {
 
 await writeFile('graphe.json', JSON.stringify(graphe, null, 2));
 console.log(graphe.sommets.length, graphe.aretes.length);
+
+const voisins = new Map();
+for (const s of graphe.sommets) voisins.set(s.id, []);
+for (const a of graphe.aretes) {
+    voisins.get(a.a).push({ id: a.b, ligne: a.ligne, duree: a.duree });
+    voisins.get(a.b).push({ id: a.a, ligne: a.ligne, duree: a.duree });
+}
+console.log('Le graphe est connexe :', estConnexe(voisins));
