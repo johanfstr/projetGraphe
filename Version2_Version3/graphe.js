@@ -1,5 +1,6 @@
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
+import { writeFile } from 'node:fs/promises';
 
 function extraire(ligne) {
     const champs = [];
@@ -155,3 +156,46 @@ for (const [trip_id, arets] of stopTimes.entries()) {
         }
 }
 console.log(aretes.size);
+
+for (const arete of aretes.values()) {
+    const occurrences = new Map();
+        for (const d of arete.durees) {
+            if(occurrences.has(d)) {
+                occurrences.set(d, occurrences.get(d) + 1);
+            } else {
+                occurrences.set(d, 1);
+        }
+    }
+
+    let dureeMoyenne = 0;
+    let maxOccurrence = 0;
+
+    for (const [duree, occurrence] of occurrences.entries()) {
+        if (occurrence > maxOccurrence) {
+            maxOccurrence = occurrence;
+            dureeMoyenne = duree;
+        }
+    }
+    arete.duree = dureeMoyenne;
+}
+
+console.log([...aretes.values()][0]);
+
+const sommets = new Map();
+for (const arete of aretes.values()) {
+    for (const id of [arete.stationA, arete.stationB]) {
+        if (!sommets.has(id)) {
+            const s = stops.get(id);
+            sommets.set(id, { id, nom: s.stop_name, lignes: new Set(), lat: s.stop_lat, lon: s.stop_lon });
+        }
+        sommets.get(id).lignes.add(arete.ligne);
+    }
+}
+
+const graphe = {
+    sommets: [...sommets.values()].map(s => ({ ...s, lignes: [...s.lignes] })),
+    aretes: [...aretes.values()].map(a => ({ a: a.stationA, b: a.stationB, ligne: a.ligne, duree: a.duree })),
+};
+
+await writeFile('graphe.json', JSON.stringify(graphe, null, 2));
+console.log(graphe.sommets.length, graphe.aretes.length);
