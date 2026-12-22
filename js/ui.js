@@ -71,7 +71,7 @@
      --------------------------------------------------------------------- */
   const CLE_PREFS = "med:preferences";
   const prefs = Object.assign(
-    { theme: "systeme", guirlande: true, neige: true, mouvementReduit: false, noms: true, sidebarReduite: null, version: "3" },
+    { theme: "systeme", mouvementReduit: false, noms: true, sidebarReduite: null, version: "3" },
     lireJSON(CLE_PREFS)
   );
 
@@ -204,7 +204,6 @@
       gauche: parseFloat(styles.getPropertyValue("--sb")) || 0,
       droite: parseFloat(styles.getPropertyValue("--dr")) || 0,
       haut: parseFloat(styles.getPropertyValue("--h-contexte")) || 0,
-      bas: parseFloat(styles.getPropertyValue("--neige-eff")) || 0,
     };
   }
   const emettreDisposition = () => {
@@ -324,14 +323,12 @@
   function definirVersion(version, { memoriser = true } = {}) {
     etat.version = version === "2" ? "2" : "3";
     html.dataset.version = etat.version;
-    $$('input[name="version"]').forEach((r) => { r.checked = r.value === etat.version; });
 
     const v3 = etat.version === "3";
     $$('[data-seulement="v3"]').forEach((el) => {
       el.classList.toggle("est-ouvert", v3);
       el.inert = !v3;
     });
-    majTexte($("#fil-version"), v3 ? "Version 3 · Horaires" : "Version 2 · Durées");
     if (etat.itineraires.length) rendreItineraire();
 
     if (memoriser) { prefs.version = etat.version; sauverPrefs(); }
@@ -339,7 +336,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Thème, effets festifs et accessibilité
+     Thème, accessibilité
      --------------------------------------------------------------------- */
   const requeteSombre = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -358,20 +355,6 @@
     emettre("theme", effectif);
   }
 
-  function definirFestif({ guirlande = prefs.guirlande, neige = prefs.neige } = {}) {
-    prefs.guirlande = guirlande;
-    prefs.neige = neige;
-    html.classList.toggle("sans-guirlande", !guirlande);
-    html.classList.toggle("sans-neige", !neige);
-    $("#pref-guirlande").checked = guirlande;
-    $("#pref-neige").checked = neige;
-    const btn = $("#btn-festif");
-    btn.setAttribute("aria-pressed", String(guirlande || neige));
-    btn.dataset.tooltip = guirlande || neige ? "Désactiver les effets festifs" : "Activer les effets festifs";
-    sauverPrefs();
-    emettreDisposition();
-  }
-
   function definirMouvementReduit(actif) {
     prefs.mouvementReduit = actif;
     html.classList.toggle("mouvement-reduit", actif);
@@ -384,20 +367,10 @@
     $$('input[name="theme"]').forEach((r) => r.addEventListener("change", () => appliquerTheme(r.value)));
     requeteSombre.addEventListener("change", () => { if (prefs.theme === "systeme") appliquerTheme("systeme", { memoriser: false }); });
 
-    $("#btn-festif").addEventListener("click", () => {
-      const actif = prefs.guirlande || prefs.neige;
-      definirFestif({ guirlande: !actif, neige: !actif });
-      toast(actif ? "Effets festifs désactivés." : "Joyeuses fêtes ! Guirlande et neige activées.", { type: "festif", icone: "i-flocon" });
-    });
-    $("#pref-guirlande").addEventListener("change", (e) => definirFestif({ guirlande: e.target.checked }));
-    $("#pref-neige").addEventListener("change", (e) => definirFestif({ neige: e.target.checked }));
     $("#pref-mouvement").addEventListener("change", (e) => definirMouvementReduit(e.target.checked));
     $("#pref-noms").addEventListener("change", (e) => definirCouche("noms", e.target.checked));
 
-    $$('input[name="version"]').forEach((r) => r.addEventListener("change", () => definirVersion(r.value)));
-
     appliquerTheme(prefs.theme, { memoriser: false });
-    definirFestif();
     definirMouvementReduit(Boolean(prefs.mouvementReduit));
     $("#pref-noms").checked = prefs.noms !== false;
   }
@@ -515,7 +488,7 @@
      Notifications (toasts)
      --------------------------------------------------------------------- */
   const conteneurToasts = $("#toasts");
-  const ICONES_TOAST = { info: "i-info", succes: "i-succes", danger: "i-alerte", avert: "i-alerte", festif: "i-flocon" };
+  const ICONES_TOAST = { info: "i-info", succes: "i-succes", danger: "i-alerte", avert: "i-alerte" };
 
   function toast(message, { type = "info", icone: id, duree = 4200 } = {}) {
     const el = document.createElement("div");
@@ -575,7 +548,6 @@
   }
 
   function initialiserModale() {
-    $("#btn-aide").addEventListener("click", ouvrirAide);
     $$("[data-ouvrir-aide]").forEach((b) => b.addEventListener("click", ouvrirAide));
     $("[data-fermer-modale]", modale).addEventListener("click", fermerAide);
     modale.addEventListener("click", (e) => { if (e.target === modale) fermerAide(); });
@@ -1415,9 +1387,6 @@
   }
 
   function definirStatutGraphe(statut, texte) {
-    const pastille = $("#statut-graphe");
-    pastille.dataset.statut = statut;
-    majTexte($("#statut-graphe-texte"), texte || { attente: "Graphe non chargé", encours: "Construction du graphe…", succes: "Graphe prêt", echec: "Erreur de chargement" }[statut]);
     definirBadge("graphe", statut, { attente: "en attente", encours: "construction", succes: "prêt", echec: "erreur" }[statut]);
   }
 
@@ -1522,12 +1491,6 @@
 
     requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove("preload")));
 
-    if (!localStorage.getItem("med:accueil") && (prefs.guirlande || prefs.neige)) {
-      setTimeout(() => {
-        toast("Joyeuses fêtes ! Les effets festifs se désactivent depuis l'icône flocon.", { type: "festif", icone: "i-flocon", duree: 6000 });
-        try { localStorage.setItem("med:accueil", "1"); } catch (e) { /* stockage indisponible */ }
-      }, 1400);
-    }
   }
 
   /* ---------------------------------------------------------------------

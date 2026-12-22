@@ -25,7 +25,7 @@ function heureEnSecondes(heure) {
     return h * 3600 + m * 60 + s;
 }
 
-const lecteurLigneMetro = createInterface({ input: createReadStream('Version2_Version3/routes.txt'), crlfDelay: Infinity });
+const lecteurLigneMetro = createInterface({ input: createReadStream('./routes.txt'), crlfDelay: Infinity });
 const lignesMetro = new Map();
 let entete = null;
 
@@ -49,7 +49,7 @@ for await (const ligne of lecteurLigneMetro) {
 }
 console.log(lignesMetro.size);
 
-const lecteurTrip = createInterface({ input: createReadStream('Version2_Version3/trips.txt'), crlfDelay: Infinity });
+const lecteurTrip = createInterface({ input: createReadStream('./trips.txt'), crlfDelay: Infinity });
 const trips = new Map();
 entete = null;
 
@@ -73,7 +73,7 @@ for await (const ligne of lecteurTrip) {
 }
 console.log(trips.size);
 
-const lecteurStopTime = createInterface({ input: createReadStream('Version2_Version3/stop_times.txt'), crlfDelay: Infinity });
+const lecteurStopTime = createInterface({ input: createReadStream('./stop_times.txt'), crlfDelay: Infinity });
 entete = null;
 const stopTimes = new Map();
 
@@ -109,7 +109,7 @@ for (const arrets of stopTimes.values()) {
 
 console.log(stopTimes.size);
 
-const lecteurStop = createInterface({ input: createReadStream('Version2_Version3/stops.txt'), crlfDelay: Infinity });
+const lecteurStop = createInterface({ input: createReadStream('./stops.txt'), crlfDelay: Infinity });
 entete = null;
 const stops = new Map();
 

@@ -399,7 +399,7 @@
   if (!new URLSearchParams(location.search).has("demo")) {
     ajouterArrets(
       [
-        { stop_id: "IDFM:463079", stop_name: "Châtelet", stop_lat: 48.8576887395772, stop_lon: 2.347759259772123, lignes: ["11"] },
+        { stop_id: "IDFM:463079", stop_name: "caca", stop_lat: 48.8576887395772, stop_lon: 2.347759259772123, lignes: ["11"] },
         { stop_id: "IDFM:463223", stop_name: "Mairie des Lilas", stop_lat: 48.879658467973904, stop_lon: 2.4163499077398614, lignes: ["11"] },
       ],
       UI.ligne("11").couleur
