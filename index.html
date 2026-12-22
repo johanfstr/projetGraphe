@@ -461,10 +461,10 @@
           <div class="champ">
             <span class="champ-label" id="label-algo-acpm">Algorithme</span>
             <fieldset class="segmente segmente-bloc" aria-labelledby="label-algo-acpm">
-              <label><input type="radio" name="algoAcpm" value="prim" checked /><span>Prim</span></label>
-              <label><input type="radio" name="algoAcpm" value="kruskal" /><span>Kruskal</span></label>
+              <label><input type="radio" name="algoAcpm" value="prim" /><span>Prim</span></label>
+              <label><input type="radio" name="algoAcpm" value="kruskal" checked /><span>Kruskal</span></label>
             </fieldset>
-            <p class="champ-aide" id="acpm-complexite"><code>O(E log V)</code> avec un tas binaire.</p>
+            <p class="champ-aide" id="acpm-complexite"><code>O(E log E)</code> : tri des arêtes puis union-find quasi linéaire.</p>
           </div>
 
           <button class="btn btn-primaire btn-bloc" id="btn-acpm" type="button">
