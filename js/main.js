@@ -33,7 +33,6 @@
   const marges = (d) => ({ left: d.gauche, right: d.droite, top: d.haut, bottom: 0 });
   const conteneur = document.getElementById("map");
 
-  // Largeur réellement visible entre la barre latérale et le panneau (pour les contrôles de la carte)
   function majZoneVisible(d = UI.disposition()) {
     const visible = Math.max(0, conteneur.clientWidth - d.gauche - d.droite);
     conteneur.style.setProperty("--l-visible", `${visible}px`);
@@ -46,14 +45,12 @@
     style: STYLES[theme()],
     center: PARIS.center,
     zoom: PARIS.zoom,
-    // Le style fournit déjà l'attribution « OpenFreeMap © OpenMapTiles Data from OpenStreetMap »
     attributionControl: { compact: false },
   });
   map.setPadding(marges(UI.disposition()));
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
 
-  // Redimensionnement synchrone : pas de cadre vide pendant les transitions de l'en-tête
   let taille = "";
   new ResizeObserver(() => {
     const nouvelle = `${conteneur.clientWidth}x${conteneur.clientHeight}`;
@@ -219,20 +216,25 @@
    * @param {string} [couleur] couleur du contour (ex : couleur de la ligne)
    */
   function ajouterArret(arret, couleur = "#535158") {
+    if (enregistrerArret(arret, couleur)) rafraichirArrets();
+  }
+
+  function enregistrerArret(arret, couleur) {
     const lat = parseFloat(arret.stop_lat);
     const lon = parseFloat(arret.stop_lon);
-    if (Number.isNaN(lat) || Number.isNaN(lon)) return;
+    if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
 
     arrets.set(arret.stop_id, {
       type: "Feature",
       geometry: { type: "Point", coordinates: [lon, lat] }, // GeoJSON = [lon, lat]
-      properties: { stop_id: arret.stop_id, stop_name: arret.stop_name, couleur, lignes: (arret.lignes || []).join(",") },
+      properties: { stop_id: arret.stop_id, stop_name: arret.stop_name, couleur: arret.couleur ?? couleur, lignes: (arret.lignes || []).join(",") },
     });
-    rafraichirArrets();
+          return true;
   }
 
   function ajouterArrets(liste, couleur) {
-    liste.forEach((a) => ajouterArret(a, couleur));
+          liste.forEach((a) => enregistrerArret(a, couleur));
+          rafraichirArrets();
   }
 
   function viderArrets() {
@@ -322,7 +324,6 @@
     cadrer(features.flatMap((f) => f.geometry.coordinates));
   }
 
-  /** Affiche les `index` premières étapes de l'ACPM ; la dernière arête ajoutée est mise en évidence. */
   function tracerACPM(etapes, index = etapes.length) {
     let derniere = -1;
     for (let i = 0; i < index; i++) if (!etapes[i].rejetee) derniere = i;
@@ -372,7 +373,7 @@
   UI.on("focus-station", (station) => {
     const c = coordonnees(station);
     if (!c) return;
-    // La popup est ancrée à la station : elle suit la carte pendant le vol
+    // Popup est ancrée à la station
     ouvrirPopup(station, c);
     map.flyTo({ center: c, zoom: Math.max(map.getZoom(), 14.5), duration: 900 });
   });
@@ -395,14 +396,59 @@
     effacerACPM: () => tracerACPM([], 0),
   };
 
-  // Exemple (valeurs de stops.txt) — à remplacer par les arrêts issus de extraire.mjs
-  if (!new URLSearchParams(location.search).has("demo")) {
+  /* ---------------------------------------------------------------------
+     Graphe du métro (graphe.json, généré par graphe.js)
+     --------------------------------------------------------------------- */
+  function afficherGraphe({ sommets, aretes }) {
+    const parId = new Map(sommets.map((s) => [s.id, s]));
+    const lignesDe = (s) => [...new Set(s.lignes.map((l) => UI.ligne(l).id))];
+
     ajouterArrets(
-      [
-        { stop_id: "IDFM:463079", stop_name: "caca", stop_lat: 48.8576887395772, stop_lon: 2.347759259772123, lignes: ["11"] },
-        { stop_id: "IDFM:463223", stop_name: "Mairie des Lilas", stop_lat: 48.879658467973904, stop_lon: 2.4163499077398614, lignes: ["11"] },
-      ],
-      UI.ligne("11").couleur
+      sommets.map((s) => ({
+        stop_id: s.id,
+        stop_name: s.nom,
+        stop_lat: s.lat,
+        stop_lon: s.lon,
+        lignes: lignesDe(s),
+        couleur: UI.ligne(s.lignes[0]).couleur, // contour : première ligne de la station
+      }))
     );
+    const traces = aretes.flatMap((a) => {
+      const depart = parId.get(a.a);
+      const arrivee = parId.get(a.b);
+      if (!depart || !arrivee) return [];
+      const ligne = UI.ligne(a.ligne);
+      return [ligneGeo([[depart.lon, depart.lat], [arrivee.lon, arrivee.lat]], { ligne: ligne.id, couleur: ligne.couleur })];
+    });
+    definirTraces(traces);
+
+    const stationsParLigne = {};
+    sommets.forEach((s) => lignesDe(s).forEach((l) => { stationsParLigne[l] = (stationsParLigne[l] || 0) + 1; }));
+    UI.definirStatsLignes(stationsParLigne);
+    UI.definirStatistiques({
+      stations: sommets.length,
+      aretes: aretes.length,
+      lignes: Object.keys(stationsParLigne).length,
+      correspondances: sommets.filter((s) => lignesDe(s).length > 1).length,
+    });
+  }
+
+
+
+
+
+
+  // DEMO
+  if (!new URLSearchParams(location.search).has("demo")) {
+    UI.definirStatutGraphe("encours");
+    window.chargerGraphe()
+      .then((graphe) => {
+        afficherGraphe(graphe);
+        UI.definirStatutGraphe("succes");
+      })
+      .catch((erreur) => {
+        UI.definirStatutGraphe("echec");
+        UI.toast(erreur.message, { type: "danger", duree: 8000 });
+      });
   }
 })();

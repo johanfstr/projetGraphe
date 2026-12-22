@@ -28,9 +28,6 @@
   const html = document.documentElement;
   const corps = $("#app-corps");
 
-  /* ---------------------------------------------------------------------
-     Données de référence (routes.txt, agence IDFM:Operator_100)
-     --------------------------------------------------------------------- */
   const LIGNES = [
     { id: "1", route: "IDFM:C01371", couleur: "#FFBE00", texte: "#000000", terminus: "La Défense ↔ Château de Vincennes" },
     { id: "2", route: "IDFM:C01372", couleur: "#0055C8", texte: "#FFFFFF", terminus: "Porte Dauphine ↔ Nation" },
@@ -100,7 +97,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Événements : l'interface émet, la carte et les algorithmes écoutent
+     Événements
      --------------------------------------------------------------------- */
   const gestionnaires = {};
   function on(nom, fn) {
@@ -282,8 +279,6 @@
   function initialiserNavigation() {
     window.addEventListener("hashchange", () => afficherPanneau(panneauDepuisHash() || "overview"));
 
-    // Un clic sur l'entrée active de la barre latérale replie le panneau (comportement « tiroir ») ;
-    // tout autre lien vers le panneau courant se contente de le rouvrir.
     document.addEventListener("click", (e) => {
       const lien = e.target.closest('a[href^="#/"]');
       if (!lien || lien.getAttribute("href").slice(2) !== etat.panneau) return;
@@ -309,7 +304,6 @@
         fermerSidebarMobile();
         if (mobile && etat.drawerOuvert) basculerDrawer(false);
       }
-      // Tant que l'utilisateur n'a rien choisi, la barre se replie d'elle-même sous 1200 px (comme GitLab)
       if (!mobile && prefs.sidebarReduite == null && etat.sidebarReduite !== window.innerWidth < 1200) {
         reduireSidebar(window.innerWidth < 1200, false);
       }
@@ -317,9 +311,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Version du projet (V2 : durées seules · V3 : horaires)
-     --------------------------------------------------------------------- */
   function definirVersion(version, { memoriser = true } = {}) {
     etat.version = version === "2" ? "2" : "3";
     html.dataset.version = etat.version;
@@ -421,7 +412,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Infobulles (un seul élément positionné, pas de débordement)
+     Infobulles
      --------------------------------------------------------------------- */
   const infobulle = $("#infobulle");
   let cibleInfobulle = null;
@@ -485,7 +476,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Notifications (toasts)
+     Notifications 
      --------------------------------------------------------------------- */
   const conteneurToasts = $("#toasts");
   const ICONES_TOAST = { info: "i-info", succes: "i-succes", danger: "i-alerte", avert: "i-alerte" };
@@ -519,7 +510,7 @@
   }
 
   /* ---------------------------------------------------------------------
-     Modale d'aide (raccourcis clavier)
+     Raccourcis clavier
      --------------------------------------------------------------------- */
   const modale = $("#modale-aide");
   let focusAvantModale = null;
@@ -1276,7 +1267,7 @@
         </li>`;
     }).join("");
   }
-
+/*
   function rendreBarreLignes() {
     $("#barre-lignes").innerHTML = LIGNES.map((l) => {
       const n = etat.statsLignes[l.id];
@@ -1284,7 +1275,7 @@
       return `<span style="--c:${l.couleur};--poids:${n || 1}" data-tooltip="Ligne ${echapper(nom)}${n != null ? ` · ${nombre(n)} stations` : ""}"></span>`;
     }).join("");
   }
-
+*/
   function definirVisibiliteLigne(id, visible) {
     if (visible) etat.lignesVisibles.add(id); else etat.lignesVisibles.delete(id);
     const li = $(`.ligne-item[data-ligne="${id}"]`);
@@ -1315,7 +1306,7 @@
 
   function initialiserReseau() {
     rendreLignes();
-    rendreBarreLignes();
+    //rendreBarreLignes();
     rendreStations();
 
     $("#liste-lignes").addEventListener("change", (e) => {
@@ -1526,7 +1517,7 @@
     definirStatsLignes(stats) {
       Object.entries(stats || {}).forEach(([id, n]) => { etat.statsLignes[ligne(id).id] = n; });
       rendreLignes();
-      rendreBarreLignes();
+      //rendreBarreLignes();
     },
     selectionnerStation,
     stationCliquee,

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
@@ -234,7 +234,7 @@
             <svg class="projet-logo"><use href="#logo" /></svg>
             <div>
               <h2 class="projet-nom">Métro, Efrei, Dodo</h2>
-              <p class="texte-discret">Données GTFS IDFM · 02/03/2024</p>
+              <p class="texte-discret">Données GTFS IDFM du 02/03/2024</p>
             </div>
           </div>
 
@@ -242,7 +242,6 @@
             <li><svg class="icon"><use href="#i-metro" /></svg><strong data-stat="stations">—</strong> stations</li>
             <li><svg class="icon"><use href="#i-graphe" /></svg><strong data-stat="aretes">—</strong> arêtes</li>
             <li><svg class="icon"><use href="#i-carte" /></svg><strong data-stat="lignes">16</strong> lignes</li>
-            <li><svg class="icon"><use href="#i-correspondance" /></svg><strong data-stat="correspondances">—</strong> correspondances</li>
           </ul>
 
           <p class="projet-description">
@@ -250,23 +249,7 @@
             chemin, vérification de la connexité et construction de l'arbre couvrant de poids minimum.
           </p>
 
-          <div class="badges-statut">
-            <span class="badge-double"><span>graphe</span><span data-badge="graphe" data-statut="attente">en attente</span></span>
-            <span class="badge-double"><span>connexité</span><span data-badge="connexite" data-statut="attente">inconnue</span></span>
-            <span class="badge-double"><span>ACPM</span><span data-badge="acpm" data-statut="attente">non calculé</span></span>
-          </div>
-
-          <div class="barre-lignes" id="barre-lignes" aria-label="Répartition des stations par ligne"></div>
-
-          <h3 class="titre-section">Construction du graphe</h3>
-          <ol class="etapes-construction" id="etapes-construction">
-            <li data-etape="lignes"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Lignes de métro</strong><span>routes.txt · route_type = 1</span></div></li>
-            <li data-etape="stations"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Stations (sommets)</strong><span>stops.txt · regroupement par station parente</span></div></li>
-            <li data-etape="aretes"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Connexions (arêtes)</strong><span>trips.txt + stop_times.txt · arrêts successifs</span></div></li>
-            <li data-etape="poids"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Pondération</strong><span>durées de parcours entre stations</span></div></li>
-            <li data-etape="correspondances"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Correspondances</strong><span>transfers.txt · temps de changement</span></div></li>
-            <li data-etape="branches"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><div><strong>Terminus et branchements</strong><span>lignes 7, 13 et branches</span></div></li>
-          </ol>
+          <!-- <div class="barre-lignes" id="barre-lignes" aria-label="Répartition des stations par ligne"></div> -->
 
           <h3 class="titre-section">Actions rapides</h3>
           <div class="actions-rapides">
@@ -353,7 +336,6 @@
                       </div>
                     </div>
                   </div>
-                  <p class="champ-aide"><svg class="icon icon-xs"><use href="#i-info" /></svg>Horaires GTFS valables du 27/02/2024 au 30/03/2024.</p>
                 </div>
               </div>
             </div>
