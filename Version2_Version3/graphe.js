@@ -1,5 +1,7 @@
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
+import { writeFile } from 'node:fs/promises';
+import  { estConnexe } from './connexite.js';
 
 function extraire(ligne) {
     const champs = [];
@@ -130,8 +132,79 @@ for await (const ligne of lecteurStop) {
         stop_name: st.stop_name,
         stop_lat: parseFloat(st.stop_lat),
         stop_lon: parseFloat(st.stop_lon),
-        stop_parent_station: st.parent_station
+        stop_station: st.parent_station || st.stop_id,
     });
 }
 
 console.log(stops.size);
+
+const aretes = new Map();
+for (const [trip_id, arets] of stopTimes.entries()) {
+    const ligne = trips.get(trip_id);
+    for (let i = 0; i < arets.length - 1; i++) {
+        const depart = arets[i];
+        const arrivee = arets[i + 1];
+        const a = stops.get(depart.stop_id).stop_station;
+        const b = stops.get(arrivee.stop_id).stop_station;
+        if (a === b) continue;
+            const [stationA, stationB] = [a, b].sort();
+            const cle = `${stationA}|${stationB}|${ligne}`;
+        const duree = arrivee.arrival_time - depart.departure_time;
+
+        if (!aretes.has(cle)) 
+            aretes.set(cle, { stationA, stationB, ligne, durees: [] });
+            aretes.get(cle).durees.push(duree);
+        }
+}
+console.log(aretes.size);
+
+for (const arete of aretes.values()) {
+    const occurrences = new Map();
+        for (const d of arete.durees) {
+            if(occurrences.has(d)) {
+                occurrences.set(d, occurrences.get(d) + 1);
+            } else {
+                occurrences.set(d, 1);
+        }
+    }
+
+    let dureeMoyenne = 0;
+    let maxOccurrence = 0;
+
+    for (const [duree, occurrence] of occurrences.entries()) {
+        if (occurrence > maxOccurrence) {
+            maxOccurrence = occurrence;
+            dureeMoyenne = duree;
+        }
+    }
+    arete.duree = dureeMoyenne;
+}
+
+console.log([...aretes.values()][0]);
+
+const sommets = new Map();
+for (const arete of aretes.values()) {
+    for (const id of [arete.stationA, arete.stationB]) {
+        if (!sommets.has(id)) {
+            const s = stops.get(id);
+            sommets.set(id, { id, nom: s.stop_name, lignes: new Set(), lat: s.stop_lat, lon: s.stop_lon });
+        }
+        sommets.get(id).lignes.add(arete.ligne);
+    }
+}
+
+const graphe = {
+    sommets: [...sommets.values()].map(s => ({ ...s, lignes: [...s.lignes] })),
+    aretes: [...aretes.values()].map(a => ({ a: a.stationA, b: a.stationB, ligne: a.ligne, duree: a.duree })),
+};
+
+await writeFile('graphe.json', JSON.stringify(graphe, null, 2));
+console.log(graphe.sommets.length, graphe.aretes.length);
+
+const voisins = new Map();
+for (const s of graphe.sommets) voisins.set(s.id, []);
+for (const a of graphe.aretes) {
+    voisins.get(a.a).push({ id: a.b, ligne: a.ligne, duree: a.duree });
+    voisins.get(a.b).push({ id: a.a, ligne: a.ligne, duree: a.duree });
+}
+console.log('Le graphe est connexe :', estConnexe(voisins));
