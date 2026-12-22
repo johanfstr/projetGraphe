@@ -438,6 +438,17 @@
 
 
 
+  async function brancherAlgorithmes(graphe) {
+    const { kruskal } = await import("../Version2_Version3/kruskal.js");
+    const { verifierConnexite } = await import("../Version2_Version3/connexite.js");
+
+    UI.on("connexite", ({ algorithme }) => verifierConnexite(graphe, algorithme));
+    UI.on("acpm", ({ algorithme }) => {
+      if (algorithme !== "kruskal") throw new Error("Prim n'est pas disponible : choisissez Kruskal.");
+      return kruskal(graphe);
+    });
+  }
+
   // DEMO
   if (!new URLSearchParams(location.search).has("demo")) {
     UI.definirStatutGraphe("encours");
@@ -445,6 +456,7 @@
       .then((graphe) => {
         afficherGraphe(graphe);
         UI.definirStatutGraphe("succes");
+        return brancherAlgorithmes(graphe);
       })
       .catch((erreur) => {
         UI.definirStatutGraphe("echec");
