@@ -1,17 +1,8 @@
 /* =========================================================================
    Carte : rendu MapLibre GL avec les tuiles vectorielles OpenFreeMap.
 
-   Les couches « métier » (tracés des lignes, itinéraire, ACPM, stations) sont
-   prêtes et vides : il suffit de leur fournir des données. Les algorithmes
-   (Dijkstra, parcours BFS/DFS, Prim/Kruskal) restent à écrire et se branchent
-   sur l'interface, par exemple :
-
-     UI.on("itineraire", (requete) => dijkstra(graphe, requete));
-     UI.on("connexite", ({ algorithme }) => verifierConnexite(graphe, algorithme));
-     UI.on("acpm", ({ algorithme }) => (algorithme === "prim" ? prim(graphe) : kruskal(graphe)));
-
-   Suivi du chargement : UI.definirStatutGraphe("encours"), UI.definirJob("lecture", "succes"),
-   UI.definirStatutFichier("stops.txt", "succes", "12 345 lignes"), UI.definirStatistiques({...}).
+   Affiche les tracés des lignes, l'itinéraire, l'ACPM et les stations, puis
+   branche les algorithmes (Dijkstra, parcours BFS/DFS, Kruskal) sur l'interface.
    ========================================================================= */
 (function () {
   "use strict";
@@ -209,32 +200,22 @@
     });
   }
 
-  /**
-   * Place un arrêt sur la carte.
-   * @param {{stop_id: string, stop_name: string, stop_lat: number|string, stop_lon: number|string, lignes?: string[]}} arret
-   *   objet au format de stops.txt (ou de la Map `stops` de extraire.mjs)
-   * @param {string} [couleur] couleur du contour (ex : couleur de la ligne)
-   */
-  function ajouterArret(arret, couleur = "#535158") {
-    if (enregistrerArret(arret, couleur)) rafraichirArrets();
-  }
-
-  function enregistrerArret(arret, couleur) {
+  /** Enregistre un arrêt au format de stops.txt, complété par ses lignes et la couleur de son contour. */
+  function enregistrerArret(arret) {
     const lat = parseFloat(arret.stop_lat);
     const lon = parseFloat(arret.stop_lon);
-    if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
+    if (Number.isNaN(lat) || Number.isNaN(lon)) return;
 
     arrets.set(arret.stop_id, {
       type: "Feature",
       geometry: { type: "Point", coordinates: [lon, lat] }, // GeoJSON = [lon, lat]
-      properties: { stop_id: arret.stop_id, stop_name: arret.stop_name, couleur: arret.couleur ?? couleur, lignes: (arret.lignes || []).join(",") },
+      properties: { stop_id: arret.stop_id, stop_name: arret.stop_name, couleur: arret.couleur, lignes: (arret.lignes || []).join(",") },
     });
-          return true;
   }
 
-  function ajouterArrets(liste, couleur) {
-          liste.forEach((a) => enregistrerArret(a, couleur));
-          rafraichirArrets();
+  function ajouterArrets(liste) {
+    liste.forEach(enregistrerArret);
+    rafraichirArrets();
   }
 
   function viderArrets() {
@@ -382,24 +363,9 @@
   UI.on("acpm-etape", ({ index, etapes }) => tracerACPM(etapes, index));
 
   /* ---------------------------------------------------------------------
-     API de la carte (pour le module de données et les algorithmes)
-     --------------------------------------------------------------------- */
-  window.Carte = {
-    map,
-    ajouterArret,
-    ajouterArrets,
-    viderArrets,
-    definirTraces,
-    tracerItineraire,
-    tracerACPM,
-    effacerItineraire: () => tracerItineraire(null),
-    effacerACPM: () => tracerACPM([], 0),
-  };
-
-  /* ---------------------------------------------------------------------
      Graphe du métro (graphe.json, généré par graphe.js)
      --------------------------------------------------------------------- */
-  function afficherGraphe({ sommets, aretes }) {
+  function afficherReseau({ sommets, aretes }) {
     const parId = new Map(sommets.map((s) => [s.id, s]));
     const lignesDe = (s) => [...new Set(s.lignes.map((l) => UI.ligne(l).id))];
 
@@ -425,23 +391,44 @@
     const stationsParLigne = {};
     sommets.forEach((s) => lignesDe(s).forEach((l) => { stationsParLigne[l] = (stationsParLigne[l] || 0) + 1; }));
     UI.definirStatsLignes(stationsParLigne);
+  }
+
+  function afficherGraphe(graphe) {
+    afficherReseau(graphe);
+
+    const { sommets, aretes } = graphe;
+    const lignes = sommets.map((s) => new Set(s.lignes.map((l) => UI.ligne(l).id)));
     UI.definirStatistiques({
       stations: sommets.length,
       aretes: aretes.length,
-      lignes: Object.keys(stationsParLigne).length,
-      correspondances: sommets.filter((s) => lignesDe(s).length > 1).length,
+      lignes: new Set(lignes.flatMap((l) => [...l])).size,
     });
   }
-
-
-
-
-
 
   async function brancherAlgorithmes(graphe) {
     const { kruskal } = await import("../Version2_Version3/kruskal.js");
     const { verifierConnexite } = await import("../Version2_Version3/connexite.js");
+    const { construireReseau, chercherItineraire } = await import("../Version2_Version3/dijkstra.js");
+    const { ajouterRer } = await import("../Version2_Version3/rer.js");
 
+    let reseau;
+    UI.on("itineraire", async (requete) => {
+      reseau ??= construireReseau(graphe, await window.chargerHoraires());
+      return chercherItineraire(reseau, requete);
+    });
+
+    let rerDemande = false;
+    UI.on("rer", async (actif) => {
+      rerDemande = actif;
+      try {
+        const complet = actif ? ajouterRer(graphe, await window.chargerHoraires()) : graphe;
+        if (rerDemande !== actif) return;
+        viderArrets();
+        afficherReseau(complet);
+      } catch (erreur) {
+        UI.toast(erreur.message, { type: "danger", duree: 8000 });
+      }
+    });
     UI.on("connexite", ({ algorithme }) => verifierConnexite(graphe, algorithme));
     UI.on("acpm", ({ algorithme }) => {
       if (algorithme !== "kruskal") throw new Error("Prim n'est pas disponible : choisissez Kruskal.");
@@ -449,18 +436,13 @@
     });
   }
 
-  // DEMO
-  if (!new URLSearchParams(location.search).has("demo")) {
-    UI.definirStatutGraphe("encours");
-    window.chargerGraphe()
-      .then((graphe) => {
-        afficherGraphe(graphe);
-        UI.definirStatutGraphe("succes");
-        return brancherAlgorithmes(graphe);
-      })
-      .catch((erreur) => {
-        UI.definirStatutGraphe("echec");
-        UI.toast(erreur.message, { type: "danger", duree: 8000 });
-      });
-  }
+  window.verifierFichiersGTFS();
+  window.chargerGraphe()
+    .then((graphe) => {
+      afficherGraphe(graphe);
+      return brancherAlgorithmes(graphe);
+    })
+    .catch((erreur) => {
+      UI.toast(erreur.message, { type: "danger", duree: 8000 });
+    });
 })();

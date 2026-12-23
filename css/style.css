@@ -12,22 +12,8 @@
   --police: "Inter", "GitLab Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", "GitLab Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  --gris-10: #fbfafd;
-  --gris-50: #ececef;
-  --gris-100: #dcdcde;
-  --gris-200: #bfbfc3;
-  --gris-300: #a4a3a8;
   --gris-400: #89888d;
-  --gris-500: #737278;
-  --gris-600: #626168;
-  --gris-700: #535158;
-  --gris-800: #434248;
-  --gris-900: #333238;
   --gris-950: #1f1e24;
-  --bleu-400: #428fdc;
-  --bleu-500: #1f75cb;
-  --bleu-600: #1068bf;
-  --bleu-700: #0b5cad;
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-sortie: cubic-bezier(0.4, 0, 1, 1);
@@ -255,8 +241,6 @@ a { color: var(--lien); }
 .skip-link:focus { transform: none; }
 
 .texte-discret { color: var(--texte-discret); }
-.lien { color: var(--lien); text-decoration: none; }
-.lien:hover { text-decoration: underline; }
 
 code {
   font-family: var(--mono);
@@ -302,9 +286,6 @@ kbd {
 .theme-transition *::after {
   transition: background-color 300ms var(--ease), border-color 300ms var(--ease), color 300ms var(--ease), fill 300ms var(--ease), box-shadow 300ms var(--ease) !important;
 }
-
-/* Éléments propres à la Version 3 */
-[data-version="2"] [data-seulement-inline="v3"] { display: none; }
 
 .icon-theme-sombre { display: none; }
 [data-theme="dark"] .icon-theme-clair { display: none; }
@@ -734,8 +715,7 @@ kbd {
 }
 .btn-defaut:hover { background: var(--btn-survol); box-shadow: inset 0 0 0 1px var(--btn-bordure-survol); color: var(--texte-fort); }
 .btn-defaut:active { background: var(--btn-actif); }
-.btn-defaut[aria-pressed="true"],
-.btn-defaut[aria-expanded="true"].est-bascule { background: var(--btn-actif); }
+.btn-defaut[aria-pressed="true"] { background: var(--btn-actif); }
 
 .btn-primaire {
   background: var(--primaire);
@@ -1030,29 +1010,6 @@ select.saisie {
 }
 .badge-v3 { background: var(--info-fond); color: var(--info-texte); height: 18px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
 
-.badge-double {
-  display: inline-flex;
-  height: 20px;
-  border-radius: 3px;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.badge-double > span {
-  display: flex;
-  align-items: center;
-  padding: 0 7px;
-  color: #fff;
-}
-.badge-double > span:first-child { background: #535158; }
-.badge-double > span:last-child { background: #89888d; transition: background-color var(--d-lent) var(--ease); }
-.badge-double [data-statut="encours"] { background: #1f75cb; }
-.badge-double [data-statut="succes"] { background: #108548; }
-.badge-double [data-statut="echec"] { background: #dd2b0e; }
-.badge-double [data-statut="avert"] { background: #ab6100; }
-.badge-double-sm { height: 18px; font-size: 10.5px; }
-
 /* Pastilles de lignes (codes couleur IDFM) */
 .ligne-pastille {
   display: inline-grid;
@@ -1091,8 +1048,6 @@ select.saisie {
 .alerte-succes > .icon { color: var(--succes); }
 .alerte-danger { background: var(--danger-fond); }
 .alerte-danger > .icon { color: var(--danger); }
-.alerte-avert { background: var(--avert-fond); }
-.alerte-avert > .icon { color: var(--avert); }
 
 /* Menus déroulants */
 .deroulant { position: relative; }
@@ -1298,13 +1253,11 @@ select.saisie {
 .encart p { font-size: 13px; line-height: 1.55; color: var(--texte-sub); }
 
 /* Cartes et listes */
-.carte-bloc,
 .carte-liste {
   border: 1px solid var(--bordure);
   border-radius: var(--rayon);
   overflow: hidden;
 }
-.carte-bloc-entete,
 .carte-liste-entete {
   display: flex;
   align-items: center;
@@ -1317,8 +1270,6 @@ select.saisie {
   font-weight: 600;
   color: var(--texte-fort);
 }
-.carte-bloc-entete > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
-.carte-bloc-entete .icon { color: var(--texte-discret); }
 .carte-liste ul { margin: 0; padding: 0; list-style: none; }
 .carte-liste li {
   display: flex;
@@ -1734,20 +1685,7 @@ select.saisie {
 .projet-stats strong { color: var(--texte-fort); font-weight: 600; font-variant-numeric: tabular-nums; }
 .projet-stats .icon { color: var(--texte-discret); }
 .projet-description { line-height: 1.6; }
-.badges-statut { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.barre-lignes { display: flex; gap: 2px; height: 8px; }
-.barre-lignes span {
-  flex: var(--poids, 1) 1 0;
-  min-width: 4px;
-  background: var(--c);
-  transition: flex-grow var(--d-lent) var(--ease), transform var(--d) var(--ease);
-}
-.barre-lignes span:first-child { border-radius: 2px 0 0 2px; }
-.barre-lignes span:last-child { border-radius: 0 2px 2px 0; }
-.barre-lignes span:hover { transform: scaleY(1.5); }
-
-.etapes-construction,
 .liste-lignes {
   margin: 0;
   padding: 0;
@@ -1755,16 +1693,7 @@ select.saisie {
   border: 1px solid var(--bordure);
   border-radius: var(--rayon);
 }
-.etapes-construction li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-}
-.etapes-construction li + li,
 .liste-lignes li + li { border-top: 1px solid var(--bordure-sub); }
-.etapes-construction strong { display: block; font-weight: 500; color: var(--texte-fort); }
-.etapes-construction span { font-family: var(--mono); font-size: 11.5px; color: var(--texte-discret); }
 
 .statut-icone {
   width: 16px;
@@ -1826,38 +1755,9 @@ select.saisie {
 .station-item:focus-within .station-actions { opacity: 1; }
 .liste-plus { padding: 8px; font-size: 12px; color: var(--texte-discret); text-align: center; }
 
-.pipeline {
-  display: flex;
-  margin: 0;
-  padding: 18px 8px 14px;
-  list-style: none;
-}
-.pipeline li {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--texte-sub);
-}
-.pipeline li + li::before {
-  content: "";
-  position: absolute;
-  top: 9px;
-  left: calc(-50% + 16px);
-  right: calc(50% + 16px);
-  height: 2px;
-  border-radius: 1px;
-  background: var(--bordure);
-  transition: background-color var(--d-lent) var(--ease);
-}
-.pipeline li.est-succes + li::before { background: var(--succes); }
-.pipeline .statut-icone { width: 20px; height: 20px; margin: 0; }
-
-.tableau-fichiers .fichier { display: inline-flex; align-items: center; gap: 8px; color: var(--texte-fort); font-weight: 500; white-space: nowrap; }
+.tableau-fichiers th,
+.tableau-fichiers td { padding-inline: 8px; }
+.tableau-fichiers .fichier { display: inline-flex; align-items: center; gap: 8px; color: var(--texte-fort); font-weight: 500; }
 .tableau-fichiers .fichier .icon { color: var(--texte-discret); }
 .tableau-fichiers td:nth-child(2) { color: var(--texte-sub); }
 .tableau-fichiers td:last-child { width: 1%; }

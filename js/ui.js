@@ -45,6 +45,11 @@
     { id: "12", route: "IDFM:C01382", couleur: "#007852", texte: "#FFFFFF", terminus: "Mairie d'Aubervilliers ↔ Mairie d'Issy" },
     { id: "13", route: "IDFM:C01383", couleur: "#6EC4E8", texte: "#000000", terminus: "Saint-Denis / Les Courtilles ↔ Châtillon" },
     { id: "14", route: "IDFM:C01384", couleur: "#62259D", texte: "#FFFFFF", terminus: "Mairie de Saint-Ouen ↔ Olympiades" },
+    { id: "A", route: "IDFM:C01742", couleur: "#EB2132", texte: "#FFFFFF", terminus: "Saint-Germain / Cergy / Poissy ↔ Boissy / Marne-la-Vallée" },
+    { id: "B", route: "IDFM:C01743", couleur: "#5091CB", texte: "#FFFFFF", terminus: "Aéroport CDG / Mitry ↔ Robinson / Saint-Rémy" },
+    { id: "C", route: "IDFM:C01727", couleur: "#FFCC30", texte: "#000000", terminus: "Pontoise / Versailles ↔ Massy / Dourdan / Étampes" },
+    { id: "D", route: "IDFM:C01728", couleur: "#008B5B", texte: "#FFFFFF", terminus: "Creil ↔ Melun / Malesherbes" },
+    { id: "E", route: "IDFM:C01729", couleur: "#B94E9A", texte: "#FFFFFF", terminus: "Haussmann Saint-Lazare ↔ Chelles / Tournan" },
   ];
 
   const FICHIERS_GTFS = [
@@ -90,10 +95,10 @@
   };
 
   function lireJSON(cle) {
-    try { return JSON.parse(localStorage.getItem(cle) || "{}") || {}; } catch (e) { return {}; }
+    try { return JSON.parse(localStorage.getItem(cle) || "{}") || {}; } catch { return {}; }
   }
   function sauverPrefs() {
-    try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch (e) { /* stockage indisponible */ }
+    try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch { /* stockage indisponible */ }
   }
 
   /* ---------------------------------------------------------------------
@@ -102,7 +107,6 @@
   const gestionnaires = {};
   function on(nom, fn) {
     (gestionnaires[nom] = gestionnaires[nom] || []).push(fn);
-    return () => { gestionnaires[nom] = gestionnaires[nom].filter((g) => g !== fn); };
   }
   function emettre(nom, donnees) {
     (gestionnaires[nom] || []).forEach((fn) => {
@@ -149,8 +153,8 @@
 
   function pastilleLigne(id, taille = "") {
     const l = ligne(id);
-    const libelle = l.id.endsWith("B") ? `${l.id.slice(0, -1)}<small>bis</small>` : echapper(l.id);
-    return `<span class="ligne-pastille ${taille}" style="--c:${l.couleur};--t:${l.texte}" title="Ligne ${echapper(l.id.replace(/B$/, " bis"))}">${libelle}</span>`;
+    const libelle = /^\dB$/.test(l.id) ? `${l.id.slice(0, -1)}<small>bis</small>` : echapper(l.id);
+    return `<span class="ligne-pastille ${taille}" style="--c:${l.couleur};--t:${l.texte}" title="${/^[A-E]$/.test(l.id) ? "RER" : "Ligne"} ${echapper(l.id.replace(/(\d)B$/, "$1 bis"))}">${libelle}</span>`;
   }
 
   function majTexte(el, texte) {
@@ -187,7 +191,6 @@
   /* ---------------------------------------------------------------------
      Disposition : barre latérale, panneau, navigation
      --------------------------------------------------------------------- */
-  const sidebar = $("#sidebar");
   const voile = $("#voile");
   const drawerCorps = $("#drawer-corps");
   const btnPanneau = $("#btn-panneau");
@@ -268,7 +271,6 @@
     if (nom !== "acpm") arreterLecture();
     if (ouvrir) basculerDrawer(true);
     if (estMobile()) fermerSidebarMobile();
-    emettre("panneau", nom);
   }
 
   function panneauDepuisHash() {
@@ -323,7 +325,6 @@
     if (etat.itineraires.length) rendreItineraire();
 
     if (memoriser) { prefs.version = etat.version; sauverPrefs(); }
-    emettre("version", etat.version);
   }
 
   /* ---------------------------------------------------------------------
@@ -745,7 +746,7 @@
         champ.setAttribute("aria-invalid", String(!ok));
         if (!ok) valide = false;
       });
-      if (!form.elements.date.checkValidity()) toast("Choisissez une date entre le 27/02/2024 et le 30/03/2024.", { type: "avert" });
+      if (!form.elements.date.checkValidity()) toast("Choisissez une date entre le 29/02/2024 et le 29/03/2024.", { type: "avert" });
     }
     if (!valide) {
       const premier = $('[aria-invalid="true"]', form);
@@ -823,6 +824,7 @@
     $("#options-contenu").inert = true;
     form.addEventListener("change", (e) => {
       if (["critere", "pmr", "alternatives", "rer"].includes(e.target.name)) resumeOptions();
+      if (e.target.name === "rer") emettre("rer", e.target.checked);
       if (e.target.name === "date" || e.target.name === "heure") e.target.setAttribute("aria-invalid", "false");
     });
     resumeOptions();
@@ -963,7 +965,8 @@
         const l = ligne(e.ligne);
         const finale = k === etapes.length - 1;
         items.push(itemStation({
-          nom: nomStation(e.depart), heure: e.depart && e.depart.heure, sousTitre: k === 0 ? "Départ" : "",
+          nom: nomStation(e.depart), heure: e.depart && e.depart.heure,
+          sousTitre: k > 0 ? "" : v3 && it.attenteDepart ? `Départ · attente ${formaterDuree(it.attenteDepart)}` : "Départ",
           avant: k > 0 ? "marche" : null, apres: l.couleur, point: l.couleur,
         }, items.length));
         items.push(itemTroncon(e, l, k, items.length));
@@ -1025,7 +1028,7 @@
     return `<li class="frise-marche" style="--i:${i}">
         <span class="frise-heure"></span>
         <span class="frise-rail"></span>
-        <div class="frise-contenu">${icone("i-correspondance")}<span>Correspondance · ${formaterDuree(e.duree)}</span>${attente}</div>
+        <div class="frise-contenu">${icone("i-correspondance")}<span>${e.memeLigne ? "Changement de train" : "Correspondance"} · ${formaterDuree(e.duree)}</span>${attente}</div>
       </li>`;
   }
 
@@ -1084,9 +1087,7 @@
       <span class="badge badge-neutre">${nombre(c.taille)} station${c.taille > 1 ? "s" : ""}</span></li>`).join("");
 
     etatResultats(resultatsConnexite, "resultat");
-    definirBadge("connexite", r.connexe ? "succes" : "echec", r.connexe ? "connexe" : "non connexe");
     definirStatutNav("connexite", r.connexe ? "succes" : "echec");
-    emettre("connexite-affichee", r);
   }
 
   function initialiserConnexite() {
@@ -1150,7 +1151,6 @@
     lecteur.dataset.actif = String(etapes.length > 0);
     vitesse.disabled = !etapes.length;
     allerEtape(etapes.length);
-    definirBadge("acpm", "succes", formaterDureePrecise(r.poidsTotal ?? cumul));
     definirStatutNav("acpm", "succes");
   }
 
@@ -1252,30 +1252,23 @@
   }
 
   /* ---------------------------------------------------------------------
-     Réseau : lignes, stations, barre de répartition
+     Réseau : lignes et stations
      --------------------------------------------------------------------- */
   function rendreLignes() {
     $("#liste-lignes").innerHTML = LIGNES.map((l) => {
-      const nom = l.id.replace(/B$/, " bis");
+      const nom = l.id.replace(/(\d)B$/, "$1 bis");
+      const type = /^[A-E]$/.test(l.id) ? "RER" : "Ligne";
       const stations = etat.statsLignes[l.id];
       const visible = etat.lignesVisibles.has(l.id);
       return `<li class="ligne-item${visible ? "" : " est-masquee"}" data-ligne="${l.id}">
           ${pastilleLigne(l.id, "lg")}
-          <span class="ligne-infos"><strong>Ligne ${echapper(nom)}</strong>
+          <span class="ligne-infos"><strong>${type} ${echapper(nom)}</strong>
             <small>${stations != null ? `${nombre(stations)} stations · ` : ""}${echapper(l.terminus)}</small></span>
           <input type="checkbox" class="interrupteur interrupteur-sm" ${visible ? "checked" : ""} aria-label="Afficher la ligne ${echapper(nom)}" />
         </li>`;
     }).join("");
   }
-/*
-  function rendreBarreLignes() {
-    $("#barre-lignes").innerHTML = LIGNES.map((l) => {
-      const n = etat.statsLignes[l.id];
-      const nom = l.id.replace(/B$/, " bis");
-      return `<span style="--c:${l.couleur};--poids:${n || 1}" data-tooltip="Ligne ${echapper(nom)}${n != null ? ` · ${nombre(n)} stations` : ""}"></span>`;
-    }).join("");
-  }
-*/
+
   function definirVisibiliteLigne(id, visible) {
     if (visible) etat.lignesVisibles.add(id); else etat.lignesVisibles.delete(id);
     const li = $(`.ligne-item[data-ligne="${id}"]`);
@@ -1289,10 +1282,9 @@
   function rendreStations() {
     const filtre = normaliser($("#filtre-stations").value);
     const correspondantes = filtre ? etat.stations.filter((s) => normaliser(s.nom).includes(filtre)) : etat.stations;
-    const LIMITE = 150;
     const liste = $("#liste-stations");
     $("#stations-vide").hidden = etat.stations.length > 0;
-    liste.innerHTML = correspondantes.slice(0, LIMITE).map((s) => `
+    liste.innerHTML = correspondantes.map((s) => `
       <li class="station-item" data-station="${echapper(s.id)}">
         <span class="station-nom"><strong>${echapper(s.nom)}</strong><span class="pastilles">${s.lignes.map((l) => pastilleLigne(l, "sm")).join("")}</span></span>
         <span class="station-actions">
@@ -1300,13 +1292,11 @@
           <button class="btn btn-defaut btn-sm" type="button" data-definir="arrivee">Arrivée</button>
         </span>
       </li>`).join("")
-      + (correspondantes.length > LIMITE ? `<li class="liste-plus">${nombre(correspondantes.length - LIMITE)} autres stations — affinez le filtre.</li>` : "")
       + (etat.stations.length && !correspondantes.length ? `<li class="liste-plus">Aucune station ne correspond au filtre.</li>` : "");
   }
 
   function initialiserReseau() {
     rendreLignes();
-    //rendreBarreLignes();
     rendreStations();
 
     $("#liste-lignes").addEventListener("change", (e) => {
@@ -1354,43 +1344,20 @@
   }
 
   /* ---------------------------------------------------------------------
-     Données GTFS, pipeline et statuts
+     Données GTFS et statuts
      --------------------------------------------------------------------- */
   function rendreFichiers() {
     $("#fichiers-gtfs").innerHTML = FICHIERS_GTFS.map((f) => `
       <tr data-fichier="${f.nom}">
-        <td><span class="fichier">${icone("i-fichier")}${f.nom}</span><small class="fichier-detail" data-detail></small></td>
+        <td><span class="fichier">${icone("i-fichier")}<span>${f.nom.replace(/_/g, "_<wbr>")}</span></span><small class="fichier-detail" data-detail></small></td>
         <td>${f.role}${f.v3 ? '<em class="badge badge-v3">V3</em>' : ""}</td>
         <td class="num"><svg class="statut-icone" data-statut="attente" role="img" aria-label="en attente"><use href="#st-attente"/></svg></td>
       </tr>`).join("");
   }
 
-  function definirBadge(nom, statut, texte) {
-    $$(`[data-badge="${nom}"]`).forEach((b) => {
-      b.dataset.statut = statut;
-      b.textContent = texte || LIBELLES_STATUT[statut] || statut;
-    });
-  }
-
   function definirStatutNav(nom, statut) {
     const point = $(`[data-nav-statut="${nom}"]`);
     if (point) point.dataset.statut = statut || "";
-  }
-
-  function definirStatutGraphe(statut, texte) {
-    definirBadge("graphe", statut, { attente: "en attente", encours: "construction", succes: "prêt", echec: "erreur" }[statut]);
-  }
-
-  function definirJob(job, statut) {
-    const li = $(`#pipeline [data-job="${job}"]`);
-    if (!li) return;
-    definirIconeStatut($(".statut-icone", li), statut);
-    li.classList.toggle("est-succes", statut === "succes");
-    const statuts = $$("#pipeline li")
-      .filter((x) => etat.version === "3" || x.dataset.job !== "horaires")
-      .map((x) => $(".statut-icone", x).dataset.statut);
-    const global = statuts.includes("echec") ? "echec" : statuts.includes("encours") ? "encours" : statuts.every((s) => s === "succes") ? "succes" : "attente";
-    definirBadge("pipeline", global, { attente: "en attente", encours: "en cours", succes: "réussi", echec: "échec" }[global]);
   }
 
   function definirStatutFichier(nom, statut, detail) {
@@ -1400,10 +1367,6 @@
     definirIconeStatut(svg, statut);
     svg.setAttribute("aria-label", LIBELLES_STATUT[statut] || statut);
     $("[data-detail]", tr).textContent = detail || "";
-  }
-
-  function definirEtapeConstruction(id, statut) {
-    definirIconeStatut($(`#etapes-construction [data-etape="${id}"] .statut-icone`), statut);
   }
 
   /* ---------------------------------------------------------------------
@@ -1488,48 +1451,35 @@
      API publique
      --------------------------------------------------------------------- */
   window.UI = {
-    LIGNES,
     ligne,
     pastille: pastilleLigne,
     on,
     toast,
     disposition,
     afficherPanneau,
-    basculerDrawer,
     definirVersion,
-    get version() { return etat.version; },
     get lignesVisibles() { return Array.from(etat.lignesVisibles); },
-    get selection() { return { ...etat.selection }; },
 
     /** Remplace la liste des stations (autocomplétion, onglet Stations, sélection carte). */
     definirStations(liste) {
       etat.stations = (liste || []).map(normaliserStation).filter(Boolean).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-      $$('[data-compte="stations"], #onglet-stations .badge').forEach((el) => { el.textContent = nombre(etat.stations.length); });
+      $("#onglet-stations .badge").textContent = nombre(etat.stations.length);
       rendreStations();
     },
-    /** Statistiques du graphe : { stations, aretes, lignes, correspondances }. */
+    /** Statistiques du graphe : { stations, aretes, lignes }. */
     definirStatistiques(stats) {
       Object.entries(stats || {}).forEach(([cle, valeur]) => {
         $$(`[data-stat="${cle}"]`).forEach((el) => { el.textContent = nombre(valeur); flash(el); });
       });
     },
-    /** Nombre de stations par ligne : { "1": 25, "3B": 4, ... } (barre de répartition + liste). */
+    /** Nombre de stations par ligne : { "1": 25, "3B": 4, ... }. */
     definirStatsLignes(stats) {
       Object.entries(stats || {}).forEach(([id, n]) => { etat.statsLignes[ligne(id).id] = n; });
       rendreLignes();
-      //rendreBarreLignes();
     },
     selectionnerStation,
     stationCliquee,
-    afficherItineraires,
-    afficherErreurItineraire,
-    afficherConnexite,
-    afficherACPM,
-    allerEtapeACPM: allerEtape,
     /** statut : "attente" | "encours" | "succes" | "echec" */
-    definirStatutGraphe,
-    definirEtapeConstruction,
-    definirJob,
     definirStatutFichier,
   };
 

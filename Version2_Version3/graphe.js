@@ -2,30 +2,7 @@ import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
 import { writeFile } from 'node:fs/promises';
 import  { estConnexe } from './connexite.js';
-
-function extraire(ligne) {
-    const champs = [];
-    let courant = '';
-    let entreGuillemets = false;
-
-    for (const c of ligne) {
-        if (c === '"') {
-            entreGuillemets = !entreGuillemets;
-        } else if (c === ',' && !entreGuillemets) {
-            champs.push(courant);
-            courant = '';
-        } else {
-            courant += c;
-        }
-    }
-    champs.push(courant);
-    return champs;
-}
-
-function heureEnSecondes(heure) {
-    const [h, m, s] = heure.split(':').map(Number);
-    return h * 3600 + m * 60 + s;
-}
+import { extraire, heureEnSecondes } from './csv.js';
 
 const lecteurLigneMetro = createInterface({ input: createReadStream('./routes.txt'), crlfDelay: Infinity });
 const lignesMetro = new Map();
@@ -49,7 +26,6 @@ for await (const ligne of lecteurLigneMetro) {
         lignesMetro.set(r.route_id, r.route_short_name);
     }
 }
-console.log(lignesMetro.size);
 
 const lecteurTrip = createInterface({ input: createReadStream('./trips.txt'), crlfDelay: Infinity });
 const trips = new Map();
@@ -73,7 +49,6 @@ for await (const ligne of lecteurTrip) {
         trips.set(t.trip_id, lignesMetro.get(t.route_id));
     }
 }
-console.log(trips.size);
 
 const lecteurStopTime = createInterface({ input: createReadStream('./stop_times.txt'), crlfDelay: Infinity });
 entete = null;
@@ -108,9 +83,6 @@ for (const arrets of stopTimes.values()) {
     arrets.sort((a, b) => a.sequence - b.sequence);
 }
 
-
-console.log(stopTimes.size);
-
 const lecteurStop = createInterface({ input: createReadStream('./stops.txt'), crlfDelay: Infinity });
 entete = null;
 const stops = new Map();
@@ -136,8 +108,6 @@ for await (const ligne of lecteurStop) {
     });
 }
 
-console.log(stops.size);
-
 const aretes = new Map();
 for (const [trip_id, arets] of stopTimes.entries()) {
     const ligne = trips.get(trip_id);
@@ -156,7 +126,6 @@ for (const [trip_id, arets] of stopTimes.entries()) {
             aretes.get(cle).durees.push(duree);
         }
 }
-console.log(aretes.size);
 
 for (const arete of aretes.values()) {
     const occurrences = new Map();
@@ -179,8 +148,6 @@ for (const arete of aretes.values()) {
     }
     arete.duree = dureeMoyenne;
 }
-
-console.log([...aretes.values()][0]);
 
 const sommets = new Map();
 for (const arete of aretes.values()) {

@@ -30,7 +30,6 @@
   <script src="js/ui.js" defer></script>
   <script src="js/charger-donnees.js" defer></script>
   <script src="js/main.js" defer></script>
-  <script src="js/demo.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#drawer">Aller au panneau de commande</a>
@@ -140,7 +139,7 @@
 
         <p class="nav-section">Analyse</p>
         <ul class="nav">
-          <li><a class="nav-item" href="#/itineraire" data-panel="itineraire" data-tooltip="Itinéraire"><svg class="icon"><use href="#i-route" /></svg><span class="nav-texte">Itinéraire</span><span class="badge badge-neutre nav-badge" data-nav-badge="itineraire" hidden></span></a></li>
+          <li><a class="nav-item" href="#/itineraire" data-panel="itineraire" data-tooltip="Itinéraire"><svg class="icon"><use href="#i-route" /></svg><span class="nav-texte">Itinéraire</span></a></li>
           <li><a class="nav-item" href="#/connexite" data-panel="connexite" data-tooltip="Connexité"><svg class="icon"><use href="#i-graphe" /></svg><span class="nav-texte">Connexité</span><span class="nav-statut" data-nav-statut="connexite" aria-hidden="true"></span></a></li>
           <li><a class="nav-item" href="#/acpm" data-panel="acpm" data-tooltip="Arbre couvrant minimal"><svg class="icon"><use href="#i-arbre" /></svg><span class="nav-texte">Arbre couvrant</span><span class="nav-statut" data-nav-statut="acpm" aria-hidden="true"></span></a></li>
         </ul>
@@ -249,8 +248,6 @@
             chemin, vérification de la connexité et construction de l'arbre couvrant de poids minimum.
           </p>
 
-          <!-- <div class="barre-lignes" id="barre-lignes" aria-label="Répartition des stations par ligne"></div> -->
-
           <h3 class="titre-section">Actions rapides</h3>
           <div class="actions-rapides">
             <a class="action-carte" href="#/itineraire">
@@ -325,7 +322,7 @@
                       <label class="champ-label" for="date">Date</label>
                       <div class="groupe-saisie avec-icone">
                         <svg class="icon saisie-icone"><use href="#i-calendrier" /></svg>
-                        <input class="saisie" id="date" name="date" type="date" min="2024-02-27" max="2024-03-30" value="2024-03-04" required />
+                        <input class="saisie" id="date" name="date" type="date" min="2024-02-29" max="2024-03-29" value="2024-03-04" required />
                       </div>
                     </div>
                     <div class="champ">
@@ -552,18 +549,6 @@
 
         <!-- ============ Données GTFS ============ -->
         <section class="panneau" data-panel="donnees" data-titre="Données GTFS" data-surtitre="Réseau" hidden>
-          <div class="carte-bloc">
-            <div class="carte-bloc-entete">
-              <span><svg class="icon"><use href="#i-pipeline" /></svg>Pipeline de prétraitement</span>
-              <span class="badge-double badge-double-sm"><span>pipeline</span><span data-badge="pipeline" data-statut="attente">en attente</span></span>
-            </div>
-            <ol class="pipeline" id="pipeline">
-              <li data-job="lecture"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Lecture</span></li>
-              <li data-job="filtrage"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Filtrage</span></li>
-              <li data-job="graphe"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Graphe</span></li>
-              <li data-job="horaires" data-seulement-inline="v3"><svg class="statut-icone" data-statut="attente"><use href="#st-attente" /></svg><span>Horaires</span></li>
-            </ol>
-          </div>
 
           <div class="tableau-cadre tableau-cadre-libre">
             <table class="tableau tableau-fichiers">
@@ -571,11 +556,6 @@
               <tbody id="fichiers-gtfs"></tbody>
             </table>
           </div>
-
-          <p class="champ-aide">
-            <svg class="icon icon-xs"><use href="#i-info" /></svg>
-            Source&nbsp;: <a class="lien" href="https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/information/" target="_blank" rel="noopener">Île-de-France Mobilités</a> — export du 02/03/2024.
-          </p>
         </section>
 
         <!-- ============ Paramètres ============ -->

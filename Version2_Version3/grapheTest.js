@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { estConnexe, construireVoisins, parcourir, verifierConnexite } from './connexite.js';
 import { creerUnionFind, kruskal } from './kruskal.js';
+import { construireReseau, chercherItineraire, estActif } from './dijkstra.js';
 
 // creerGraphe('ABC', ['AB', 5], ['BC', 2])
 function creerGraphe(ids, ...aretes) {
@@ -124,6 +125,167 @@ test('le graphe n\'est pas modifié', () => {
     kruskal(cycles);
     verifierConnexite(cycles);
     assert.deepEqual(cycles, copie);
+});
+
+// parcours : [ligne, stations, départs ('HH:MM'), service] avec 60 s entre deux stations
+function creerReseau(parcours, correspondances = [], services = [{ jours: '1111111' }], nonAccessibles = '') {
+    const quais = [];
+    const quai = (station, ligne) => {
+        let i = quais.findIndex(q => q[0] === station && q[1] === ligne);
+        if (i < 0) i = quais.push([station, ligne, nonAccessibles.includes(station) ? 0 : 1]) - 1;
+        return i;
+    };
+    const secondes = (heure) => heure.split(':').reduce((h, m) => h * 3600 + m * 60);
+    const aretes = [];
+    const profils = [];
+    const liste = parcours.map(([ligne, stations, departs, service = 0], p) => {
+        profils.push([...stations].map((_, i) => i * 60));
+        for (let i = 1; i < stations.length; i++) aretes.push({ a: stations[i - 1], b: stations[i], ligne, duree: 60 });
+        return {
+            terminus: stations.at(-1),
+            quais: [...stations].map(s => quai(s, ligne)),
+            courses: departs.map(d => [service, secondes(d), p]),
+        };
+    });
+    const ids = new Set(quais.map(q => q[0]));
+    return construireReseau({ sommets: [...ids].map(id => ({ id, nom: id })), aretes }, {
+        periode: { debut: '20240101', fin: '20241231' },
+        services: services.map(s => ({ debut: '20240101', fin: '20241231', ajouts: [], retraits: [], ...s })),
+        quais,
+        profils,
+        parcours: liste,
+        correspondances: correspondances.map(([[de, l1], [vers, l2], duree]) => [quai(de, l1), quai(vers, l2), duree]),
+    });
+}
+
+// Le 04/03/2024 est un lundi
+function itineraire(reseau, depart, arrivee, options = {}) {
+    const { version = '3', date = '2024-03-04', heure = '08:00', type = 'depart', ...reste } = options;
+    return chercherItineraire(reseau, {
+        version, depart: { id: depart }, arrivee: { id: arrivee }, horaire: { type, date, heure }, ...reste,
+    });
+}
+
+const resume = (it) => it.etapes.map(e => e.type === 'trajet'
+    ? `${e.ligne} ${e.depart.station.id}>${e.arrivee.station.id} dir ${e.direction}`
+    : `corresp ${e.duree}+${e.attente}`);
+
+test('dijkstra, version 2 : chemin le plus rapide avec une correspondance', () => {
+    const reseau = creerReseau(
+        [['1', 'ABCDE', ['08:00']], ['2', 'BE', ['08:00']]],
+        [[['B', '1'], ['B', '2'], 200]]);
+    const it = itineraire(reseau, 'A', 'E', { version: '2' });
+    assert.deepEqual(resume(it), ['1 A>B dir E', 'corresp 0+0', '2 B>E dir E']);
+    assert.equal(it.duree, 120);
+    assert.equal(it.etapes[0].depart.heure, undefined);
+});
+
+test('dijkstra, version 3 : attente et durée de correspondance', () => {
+    const reseau = creerReseau(
+        [['1', 'AB', ['08:02']], ['2', 'BC', ['08:04', '08:10']]],
+        [[['B', '1'], ['B', '2'], 120]]);
+    const it = itineraire(reseau, 'A', 'C');
+    // Le métro de 08:04 est manqué : la correspondance se termine à 08:05
+    assert.deepEqual(resume(it), ['1 A>B dir B', 'corresp 120+300', '2 B>C dir C']);
+    assert.equal(it.duree, 11 * 60);
+    assert.equal(it.attenteDepart, 120);
+    assert.equal(it.attente, 420);
+    assert.equal(it.etapes[2].arrivee.heure, '08:11');
+});
+
+test('dijkstra, branches : on attend le bon train au lieu d\'en changer', () => {
+    const reseau = creerReseau([['1', 'ABC', ['08:00']], ['1', 'ABD', ['08:05']]]);
+    const it = itineraire(reseau, 'A', 'D');
+    assert.deepEqual(resume(it), ['1 A>D dir D']);
+    assert.equal(it.etapes[0].depart.heure, '08:05');
+    assert.equal(it.duree, 7 * 60);
+});
+
+test('dijkstra, calendrier et service après minuit', () => {
+    const lundiSoir = [{ jours: '1000000' }];
+    const reseau = creerReseau([['1', 'AB', ['24:30']]], [], lundiSoir);
+    const it = itineraire(reseau, 'A', 'B', { date: '2024-03-05', heure: '00:15' });
+    assert.equal(it.etapes[0].depart.heure, '00:30');
+    assert.equal(it.duree, 16 * 60);
+    assert.equal(itineraire(reseau, 'A', 'B', { date: '2024-03-07' }), null);
+
+    const service = { jours: '1000000', debut: '20240101', fin: '20241231', ajouts: ['20240306'], retraits: ['20240304'] };
+    assert.equal(estActif(service, { texte: '20240304', jour: 0 }), false);
+    assert.equal(estActif(service, { texte: '20240306', jour: 2 }), true);
+});
+
+test('dijkstra, pas de correspondance à pied au départ ni à l\'arrivée', () => {
+    const reseau = creerReseau(
+        [['1', 'AB', ['08:00']], ['2', 'CD', ['08:30']]],
+        [[['B', '1'], ['C', '2'], 60], [['A', '1'], ['C', '2'], 1]]);
+    assert.deepEqual(resume(itineraire(reseau, 'A', 'D')), ['1 A>B dir B', 'corresp 60+1680', '2 C>D dir D']);
+    assert.equal(itineraire(reseau, 'A', 'C'), null);
+});
+
+// Ligne 1 lente mais directe de A à D, ou lignes 2 et 3 plus rapides avec un changement
+function reseauAuChoix(nonAccessibles) {
+    return creerReseau(
+        [['1', 'AEFGHD', ['08:00', '08:20']], ['2', 'AB', ['08:00', '08:20']], ['3', 'BD', ['08:02', '08:22']]],
+        [[['B', '2'], ['B', '3'], 30]], undefined, nonAccessibles);
+}
+
+const lignes = (it) => it.etapes.filter(e => e.type === 'trajet').map(e => e.ligne);
+
+test('dijkstra, moins de correspondances', () => {
+    for (const version of ['2', '3']) {
+        assert.deepEqual(lignes(itineraire(reseauAuChoix(), 'A', 'D', { version })), ['2', '3']);
+        const direct = itineraire(reseauAuChoix(), 'A', 'D', { version, critere: 'correspondances' });
+        assert.deepEqual(lignes(direct), ['1']);
+        assert.equal(direct.correspondances, 0);
+    }
+});
+
+test('dijkstra, arriver avant une heure donnée', () => {
+    const it = itineraire(reseauAuChoix(), 'A', 'D', { type: 'arrivee', heure: '08:24' });
+    assert.equal(it.etapes[0].depart.heure, '08:20');
+    assert.equal(it.etapes.at(-1).arrivee.heure, '08:23');
+    // À 08:22, seul le train précédent convient
+    const tot = itineraire(reseauAuChoix(), 'A', 'D', { type: 'arrivee', heure: '08:22' });
+    assert.equal(tot.etapes.at(-1).arrivee.heure, '08:03');
+    assert.equal(itineraire(reseauAuChoix(), 'A', 'D', { type: 'arrivee', heure: '07:00', date: '2024-01-01' }), null);
+});
+
+test('dijkstra, stations accessibles (PMR)', () => {
+    // B inaccessible : on peut le traverser mais pas y changer de ligne
+    assert.deepEqual(lignes(itineraire(reseauAuChoix('B'), 'A', 'D', { pmr: true })), ['1']);
+    assert.deepEqual(lignes(itineraire(reseauAuChoix('F'), 'A', 'D', { pmr: true, critere: 'correspondances' })), ['1']);
+    assert.throws(() => itineraire(reseauAuChoix('D'), 'A', 'D', { pmr: true }), /pas accessible/);
+    const branches = creerReseau([['1', 'ABC', ['08:00']], ['1', 'ABD', ['08:05']]], [], undefined, 'B');
+    assert.equal(itineraire(branches, 'A', 'D', { pmr: true }).etapes[0].depart.heure, '08:05');
+});
+
+test('dijkstra, plusieurs itinéraires', () => {
+    const liste = itineraire(reseauAuChoix(), 'A', 'D', { alternatives: true });
+    assert.deepEqual(liste.map(lignes), [['2', '3'], ['1']]);
+});
+
+test('dijkstra, option RER', () => {
+    const reseau = creerReseau([['1', 'ABC', ['08:00']], ['A', 'AC', ['08:00']], ['A', 'CD', ['08:05']]]);
+    assert.deepEqual(lignes(itineraire(reseau, 'A', 'C')), ['1']);
+    assert.deepEqual(lignes(itineraire(reseau, 'A', 'C', { rer: true })), ['A']);
+    assert.throws(() => itineraire(reseau, 'A', 'D'), /Inclure le RER/);
+});
+
+test('dijkstra refuse les requêtes invalides', () => {
+    const reseau = creerReseau([['1', 'AB', ['08:00']]]);
+    assert.throws(() => itineraire(reseau, 'A', 'A'), /identiques/);
+    assert.throws(() => itineraire(reseau, 'A', 'Z'), /inconnue/);
+    assert.throws(() => itineraire(reseau, 'A', 'B', { date: '2025-01-01' }), /Horaires disponibles/);
+});
+
+test('dijkstra sur le métro (horaires.json)', async () => {
+    const lire = async (nom) => JSON.parse(await readFile(new URL(`../${nom}`, import.meta.url), 'utf8'));
+    const metro = await lire('graphe.json');
+    const reseau = construireReseau(metro, await lire('horaires.json'));
+    const id = (nom) => metro.sommets.find(s => s.nom === nom).id;
+    const it = itineraire(reseau, id('Gare de Lyon'), id('Opéra'), { heure: '08:30' });
+    assert.deepEqual(it.etapes.filter(e => e.type === 'trajet').map(e => e.ligne), ['14', '7']);
+    assert.equal(it.etapes.at(-1).arrivee.heure, '08:40');
 });
 
 test('réseau du métro (graphe.json)', async () => {
