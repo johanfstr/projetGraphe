@@ -420,9 +420,11 @@ function calculer(reseau, requete, gares, lignesExclues, avecCompromis) {
     const choisir = solutions => (moinsDeChangements ? solutions.at(-1) : solutions[0]);
     const avecHeures = version === '3';
     let { heure, jours } = avecHeures ? lireHoraire(reseau, horaire) : { heure: 0, jours: null };
+    let echeance = Infinity;
 
     // Arriver avant : on cherche d'abord le départ le plus tardif dans le réseau en miroir
     if (avecHeures && horaire.type === 'arrivee') {
+        echeance = heure;
         reseau.miroir ??= construireQuais(reseau.horaires, reseau.durees, -1);
         const retour = choisir(dijkstra(reseau.miroir, {
             ...options,
@@ -435,7 +437,8 @@ function calculer(reseau, requete, gares, lignesExclues, avecCompromis) {
         heure = -retour.temps;
     }
 
-    const solutions = dijkstra(reseau.quais, { ...options, heure, jours });
+    // En partant à cette heure, un trajet avec moins de changements peut arriver trop tard
+    const solutions = dijkstra(reseau.quais, { ...options, heure, jours }).filter(s => s.temps <= echeance);
     const solution = choisir(solutions);
     if (!solution) return null;
 

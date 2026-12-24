@@ -188,6 +188,7 @@
               <hr class="menu-separateur" />
               <label class="menu-case"><input type="checkbox" class="case" data-couche="itineraire" checked /><span>Itinéraire calculé</span></label>
               <label class="menu-case"><input type="checkbox" class="case" data-couche="acpm" checked /><span>Arbre couvrant</span></label>
+              <label class="menu-case"><input type="checkbox" class="case" data-couche="critiques" checked /><span>Stations critiques</span></label>
             </div>
           </div>
         </div>
@@ -238,7 +239,7 @@
             </a>
             <a class="action-carte" href="#/connexite">
               <span class="action-icone action-vert"><svg class="icon"><use href="#i-graphe" /></svg></span>
-              <span><strong>Vérifier la connexité</strong><small>Parcours en largeur ou en profondeur</small></span>
+              <span><strong>Vérifier la connexité</strong><small>Sens uniques et stations critiques</small></span>
               <svg class="icon action-chevron"><use href="#i-chevron-droite" /></svg>
             </a>
             <a class="action-carte" href="#/acpm">
@@ -384,6 +385,13 @@
 
         <!-- Connexité -->
         <section class="panneau" data-panel="connexite" data-titre="Connexité du réseau" data-surtitre="Analyse" hidden>
+          <div class="onglets onglets-remplis" role="tablist" aria-label="Analyses de connexité">
+            <button class="onglet" type="button" role="tab" id="onglet-connexe" aria-controls="vue-connexe" aria-selected="true">Connexité</button>
+            <button class="onglet" type="button" role="tab" id="onglet-fortement" aria-controls="vue-fortement" aria-selected="false" tabindex="-1">Forte connexité</button>
+            <button class="onglet" type="button" role="tab" id="onglet-critiques" aria-controls="vue-critiques" aria-selected="false" tabindex="-1">Stations critiques</button>
+          </div>
+
+          <div class="vue-onglet" id="vue-connexe" role="tabpanel" aria-labelledby="onglet-connexe">
           <p class="panneau-intro">Vérifie qu'il existe un chemin entre toute paire de stations&nbsp;: le graphe est connexe si un seul parcours atteint tous les sommets.</p>
 
           <div class="champ">
@@ -429,6 +437,83 @@
           <div class="encart">
             <h3><svg class="icon"><use href="#i-info" /></svg>Complexité</h3>
             <p><code>O(V + E)</code> : chaque sommet est visité une fois et chaque arête examinée au plus deux fois (graphe non orienté, liste d'adjacence).</p>
+          </div>
+          </div>
+
+          <div class="vue-onglet" id="vue-fortement" role="tabpanel" aria-labelledby="onglet-fortement" hidden>
+            <p class="panneau-intro">Les lignes 10 et 7 bis ont des tronçons à sens unique. Le métro est fortement connexe si, en respectant le sens de circulation, on peut aller de n'importe quelle station à n'importe quelle autre.</p>
+
+            <button class="btn btn-primaire btn-bloc" id="btn-fortement" type="button">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-texte">Vérifier la forte connexité</span>
+            </button>
+
+            <div class="resultats" id="resultats-fortement" aria-live="polite">
+              <div class="etat-vide etat-vide-compact" data-etat="vide">
+                <span class="etat-vide-icone"><svg class="icon"><use href="#i-inverser" /></svg></span>
+                <p>Aucune vérification effectuée pour le moment.</p>
+              </div>
+              <div data-etat="chargement" hidden>
+                <div class="progression-texte"><span>Parcours du graphe orienté…</span></div>
+                <div class="progression progression-indeterminee"><span></span></div>
+              </div>
+              <div data-etat="resultat" hidden>
+                <div class="alerte" data-alerte>
+                  <svg class="icon"><use href="#i-succes" /></svg>
+                  <div><strong data-titre></strong><p data-texte></p></div>
+                </div>
+                <dl class="grille-stats">
+                  <div><dt>Parcours aller</dt><dd data-fortement="aller">—</dd></div>
+                  <div><dt>Parcours retour</dt><dd data-fortement="retour">—</dd></div>
+                  <div><dt>Arcs orientés</dt><dd data-fortement="arcs">—</dd></div>
+                  <div><dt>Temps de calcul</dt><dd data-fortement="temps">—</dd></div>
+                </dl>
+                <div class="carte-liste">
+                  <div class="carte-liste-entete">Tronçons à sens unique <span class="badge badge-neutre" data-fortement="sens-uniques"></span></div>
+                  <ul data-liste></ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="encart">
+              <h3><svg class="icon"><use href="#i-info" /></svg>Deux parcours suffisent</h3>
+              <p><code>O(V + E)</code> : depuis une même station, un parcours en largeur sur le graphe orienté (aller), puis un second sur le graphe aux arcs inversés (retour). Si les deux atteignent tous les sommets, le graphe est fortement connexe.</p>
+            </div>
+          </div>
+
+          <div class="vue-onglet" id="vue-critiques" role="tabpanel" aria-labelledby="onglet-critiques" hidden>
+            <p class="panneau-intro">Une station est critique (point d'articulation) si sa fermeture coupe le réseau en plusieurs morceaux. Elles sont mises en évidence sur la carte.</p>
+
+            <button class="btn btn-primaire btn-bloc" id="btn-critiques" type="button">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-texte">Trouver les stations critiques</span>
+            </button>
+
+            <div class="resultats" id="resultats-critiques" aria-live="polite">
+              <div class="etat-vide etat-vide-compact" data-etat="vide">
+                <span class="etat-vide-icone"><svg class="icon"><use href="#i-alerte" /></svg></span>
+                <p>Aucune recherche effectuée pour le moment.</p>
+              </div>
+              <div data-etat="chargement" hidden>
+                <div class="progression-texte"><span>Parcours en profondeur…</span></div>
+                <div class="progression progression-indeterminee"><span></span></div>
+              </div>
+              <div data-etat="resultat" hidden>
+                <dl class="grille-stats">
+                  <div class="stat-accent"><dt>Stations critiques</dt><dd data-critiques="nombre">—</dd></div>
+                  <div><dt>Temps de calcul</dt><dd data-critiques="temps">—</dd></div>
+                </dl>
+                <div class="carte-liste carte-liste-defilante">
+                  <div class="carte-liste-entete">Par nombre de stations isolées</div>
+                  <ul data-liste></ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="encart">
+              <h3><svg class="icon"><use href="#i-info" /></svg>Algorithme de Tarjan</h3>
+              <p><code>O(V + E)</code> : un seul parcours en profondeur. Une station est critique si une partie de son sous-arbre ne peut pas la contourner pour rejoindre le reste du réseau. Les stations isolées sont celles coupées du plus grand morceau.</p>
+            </div>
           </div>
         </section>
 
@@ -555,6 +640,7 @@
             <label class="reglage"><span><strong>Noms des stations</strong><small>Étiquettes affichées en zoomant</small></span><input type="checkbox" class="interrupteur" id="pref-noms" data-couche="noms" checked /></label>
             <label class="reglage"><span><strong>Itinéraire calculé</strong></span><input type="checkbox" class="interrupteur" data-couche="itineraire" checked /></label>
             <label class="reglage"><span><strong>Arbre couvrant</strong></span><input type="checkbox" class="interrupteur" data-couche="acpm" checked /></label>
+            <label class="reglage"><span><strong>Stations critiques</strong></span><input type="checkbox" class="interrupteur" data-couche="critiques" checked /></label>
           </div>
 
           <button class="btn btn-defaut btn-bloc" type="button" data-ouvrir-aide>

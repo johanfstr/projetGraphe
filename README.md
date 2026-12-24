@@ -20,7 +20,9 @@ Bonus :
 - recherche à partir d'une heure d'arrivée souhaitée ;
 - accessibilité en fauteuil roulant ;
 - calendriers de service ;
-- proposition de plusieurs itinéraires.
+- proposition de plusieurs itinéraires ;
+- forte connexité : vérification en tenant compte des sens uniques (lignes 10 et 7 bis) ;
+- stations critiques (points d'articulation), dont la fermeture coupe le réseau.
 
 ## Prérequis
 
@@ -76,7 +78,7 @@ js/
   main.js                Carte et liaison avec les algorithmes
   ui.js                  Composants de l'interface
 Version2_Version3/
-  connexite.js           Parcours BFS / DFS et connexité
+  connexite.js           Parcours BFS / DFS, connexité simple et forte, stations critiques
   kruskal.js             Union-find et Kruskal
   dijkstra.js            Tas binaire et recherche d'itinéraire
   rer.js                 Ajout du RER au réseau

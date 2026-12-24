@@ -1012,6 +1012,79 @@
     definirStatutNav("connexite", r.connexe ? "succes" : "echec");
   }
 
+  const resultatsFortement = $("#resultats-fortement");
+  const resultatsCritiques = $("#resultats-critiques");
+
+  const formaterTemps = (ms) => `${ms.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ms`;
+
+  function majValeurs(conteneur, prefixe, valeurs) {
+    Object.entries(valeurs).forEach(([cle, valeur]) => {
+      const el = $(`[data-${prefixe}="${cle}"]`, conteneur);
+      el.textContent = valeur;
+      flash(el);
+    });
+  }
+
+  function afficherForteConnexite(r, dureeMesuree) {
+    const alerte = $("[data-alerte]", resultatsFortement);
+    alerte.className = `alerte ${r.fortementConnexe ? "alerte-succes" : "alerte-danger"}`;
+    $("use", alerte).setAttribute("href", r.fortementConnexe ? "#i-succes" : "#i-alerte");
+    $("[data-titre]", alerte).textContent = r.fortementConnexe
+      ? "Le réseau est fortement connexe"
+      : "Le réseau n'est pas fortement connexe";
+    $("[data-texte]", alerte).textContent = r.fortementConnexe
+      ? `Les ${nombre(r.totalSommets)} stations sont toutes reliées dans les deux sens, malgré les sens uniques.`
+      : "Certaines stations ne peuvent pas être rejointes, ou ne permettent pas de revenir.";
+
+    majValeurs(resultatsFortement, "fortement", {
+      aller: `${nombre(r.atteintsAller)} / ${nombre(r.totalSommets)}`,
+      retour: `${nombre(r.atteintsRetour)} / ${nombre(r.totalSommets)}`,
+      arcs: nombre(r.arcs),
+      temps: formaterTemps(dureeMesuree),
+      "sens-uniques": nombre(r.sensUniques.length),
+    });
+
+    $("[data-liste]", resultatsFortement).innerHTML = [...r.sensUniques]
+      .sort((a, b) => a.ligne.localeCompare(b.ligne, "fr", { numeric: true }) || a.de.nom.localeCompare(b.de.nom, "fr"))
+      .map((a) => `<li class="arete">${pastilleLigne(a.ligne, "sm")}<span>${echapper(a.de.nom)} → ${echapper(a.vers.nom)}</span></li>`)
+      .join("");
+
+    etatResultats(resultatsFortement, "resultat");
+  }
+
+  function afficherStationsCritiques(critiques, dureeMesuree) {
+    majValeurs(resultatsCritiques, "critiques", {
+      nombre: nombre(critiques.length),
+      temps: formaterTemps(dureeMesuree),
+    });
+
+    $("[data-liste]", resultatsCritiques).innerHTML = critiques.map(({ station, isolees }) => `
+      <li class="ligne-bouton">
+        <button type="button" data-station="${echapper(station.id)}">
+          <span class="station-nom"><strong>${echapper(station.nom)}</strong><span class="pastilles">${station.lignes.map((l) => pastilleLigne(l, "sm")).join("")}</span></span>
+          <span class="badge badge-neutre">${nombre(isolees)} isolée${isolees > 1 ? "s" : ""}</span>
+        </button>
+      </li>`).join("");
+
+    etatResultats(resultatsCritiques, "resultat");
+    emettre("critiques-affichees", critiques.map((c) => c.station));
+  }
+
+  function initialiserAnalyses() {
+    [
+      { nom: "forte-connexite", bouton: $("#btn-fortement"), conteneur: resultatsFortement, libelle: "Forte connexité", afficher: afficherForteConnexite },
+      { nom: "critiques", bouton: $("#btn-critiques"), conteneur: resultatsCritiques, libelle: "Stations critiques", afficher: afficherStationsCritiques },
+    ].forEach(({ nom, ...options }) => {
+      options.bouton.addEventListener("click", () => lancerCalcul(nom, undefined, options));
+    });
+
+    $("[data-liste]", resultatsCritiques).addEventListener("click", (e) => {
+      const bouton = e.target.closest("[data-station]");
+      const station = bouton && etat.stations.find((s) => s.id === bouton.dataset.station);
+      if (station) emettre("focus-station", station);
+    });
+  }
+
   function initialiserConnexite() {
     $("#btn-connexite").addEventListener("click", () => {
       const algorithme = $('input[name="parcours"]:checked').value;
@@ -1225,17 +1298,6 @@
       LIGNES.forEach((l) => definirVisibiliteLigne(l.id, visible));
     }));
 
-    const onglets = $$(".onglet");
-    onglets.forEach((onglet, i) => {
-      onglet.addEventListener("click", () => selectionnerOnglet(onglet));
-      onglet.addEventListener("keydown", (e) => {
-        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-        const suivant = onglets[(i + (e.key === "ArrowRight" ? 1 : -1) + onglets.length) % onglets.length];
-        selectionnerOnglet(suivant);
-        suivant.focus();
-      });
-    });
-
     $("#filtre-stations").addEventListener("input", rendreStations);
     $("#liste-stations").addEventListener("click", (e) => {
       const bouton = e.target.closest("[data-definir]");
@@ -1252,11 +1314,26 @@
   }
 
   function selectionnerOnglet(onglet) {
-    $$(".onglet").forEach((o) => {
+    $$(".onglet", onglet.parentElement).forEach((o) => {
       const actif = o === onglet;
       o.setAttribute("aria-selected", String(actif));
       o.tabIndex = actif ? 0 : -1;
       document.getElementById(o.getAttribute("aria-controls")).hidden = !actif;
+    });
+  }
+
+  function initialiserOnglets() {
+    $$(".onglets").forEach((groupe) => {
+      const onglets = $$(".onglet", groupe);
+      onglets.forEach((onglet, i) => {
+        onglet.addEventListener("click", () => selectionnerOnglet(onglet));
+        onglet.addEventListener("keydown", (e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          const suivant = onglets[(i + (e.key === "ArrowRight" ? 1 : -1) + onglets.length) % onglets.length];
+          selectionnerOnglet(suivant);
+          suivant.focus();
+        });
+      });
     });
   }
 
@@ -1336,7 +1413,9 @@
     initialiserModale();
     initialiserFormulaire();
     initialiserResultatsItineraire();
+    initialiserOnglets();
     initialiserConnexite();
+    initialiserAnalyses();
     initialiserACPM();
     initialiserReseau();
     rendreFichiers();
