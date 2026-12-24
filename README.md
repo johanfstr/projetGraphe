@@ -59,7 +59,7 @@ Les données GTFS proviennent d'[Île-de-France Mobilités](https://data.iledefr
 
 L'application utilise uniquement `graphe.json` et `horaires.json`, déjà fournis.
 
-Pour les régénérer, il faut ajouter à la racine le fichier `stop_times.txt` (environ 676 Mo, trop volumineux pour GitHub), disponible avec les [données du sujet](Version2_Version3/DATA.md), puis lancer :
+Pour les régénérer, il faut ajouter à la racine le fichier `stop_times.txt` (environ 676 Mo, trop volumineux pour GitHub), disponible avec les [données du sujet](DATA.md), puis lancer :
 
 ```bash
 node Version2_Version3/graphe.js
