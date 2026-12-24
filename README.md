@@ -40,10 +40,10 @@ Aucune dépendance n'est à installer avec `pip` ou `npm`.
 Depuis la racine du projet :
 
 ```bash
-python -m http.server 8000
+python lancer.py
 ```
 
-Ouvrir ensuite http://localhost:8000. Sous Linux ou macOS, la commande peut être `python3`.
+Le script lance le serveur et ouvre http://localhost:8000 dans le navigateur. Sous Linux ou macOS, la commande peut être `python3`.
 
 Le fichier `index.html` ne doit pas être ouvert par un double-clic : le navigateur bloque alors le chargement des modules et des données.
 
@@ -88,6 +88,8 @@ Version2_Version3/
   grapheTest.js          Tests automatiques
 graphe.json              Graphe statique du métro
 horaires.json            Horaires du métro et du RER
+lancer.py                Lancement de l'application
+package.json             Version de Node.js et commandes
 *.txt                    Fichiers GTFS
 ```
 
