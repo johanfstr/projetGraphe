@@ -45,9 +45,6 @@
     { nom: "stop_extensions.txt", role: "Codes complémentaires" },
   ];
 
-  const ICONES_STATUT = { attente: "st-attente", encours: "st-encours", succes: "st-succes", echec: "st-echec" };
-  const LIBELLES_STATUT = { attente: "en attente", encours: "en cours", succes: "réussi", echec: "échec" };
-
   const CLE_PREFS = "med:preferences";
   const prefs = Object.assign(
     { theme: "systeme", noms: true, sidebarReduite: null, version: "3" },
@@ -141,16 +138,6 @@
   }
 
   const flash = (el) => relancerAnimation(el, "valeur-maj");
-
-  function definirIconeStatut(svg, statut) {
-    if (!svg) return;
-    const precedent = svg.dataset.statut;
-    svg.dataset.statut = statut;
-    svg.querySelector("use").setAttribute("href", `#${ICONES_STATUT[statut] || ICONES_STATUT.attente}`);
-    if (precedent !== statut && (statut === "succes" || statut === "echec")) {
-      relancerAnimation(svg, "pop");
-    }
-  }
 
   function definirChargement(bouton, actif) {
     bouton.classList.toggle("est-chargement", actif);
@@ -817,6 +804,7 @@
     $("[data-etat='erreur'] [data-message]", resultatsItineraire).textContent =
       message || "Aucun chemin ne relie ces deux stations avec les options choisies.";
     etatResultats(resultatsItineraire, "erreur");
+    emettre("itineraire-affiche", null);
   }
 
   function afficherItineraires(resultat) {
@@ -889,9 +877,10 @@
       if (e.type === "trajet") {
         const l = ligne(e.ligne);
         const finale = k === etapes.length - 1;
+        const depart = it.veille ? "Départ la veille" : "Départ";
         items.push(itemStation({
           nom: nomStation(e.depart), heure: e.depart && e.depart.heure,
-          sousTitre: k > 0 ? "" : v3 && it.attenteDepart ? `Départ · attente ${formaterDuree(it.attenteDepart)}` : "Départ",
+          sousTitre: k > 0 ? "" : v3 && it.attenteDepart ? `${depart} · attente ${formaterDuree(it.attenteDepart)}` : depart,
           avant: k > 0 ? "marche" : null, apres: l.couleur, point: l.couleur,
         }, items.length));
         items.push(itemTroncon(e, l, k, items.length));
@@ -1032,10 +1021,6 @@
   const lecteur = $("#lecteur-acpm");
   const corpsEtapes = $("#acpm-etapes");
   const vitesse = $("#vitesse-acpm");
-  const COMPLEXITES = {
-    prim: "<code>O(E log V)</code> avec un tas binaire (file de priorité).",
-    kruskal: "<code>O(E log E)</code> : tri des arêtes puis union-find quasi linéaire.",
-  };
 
   function afficherACPM(r) {
     arreterLecture();
@@ -1139,13 +1124,9 @@
   const basculerLecture = () => (etat.acpm.lecture ? arreterLecture() : demarrerLecture());
 
   function initialiserACPM() {
-    $$('input[name="algoAcpm"]').forEach((r) => r.addEventListener("change", () => {
-      $("#acpm-complexite").innerHTML = COMPLEXITES[r.value];
-    }));
     $("#btn-acpm").addEventListener("click", () => {
-      const algorithme = $('input[name="algoAcpm"]:checked').value;
       definirStatutNav("acpm", "encours");
-      lancerCalcul("acpm", { algorithme }, {
+      lancerCalcul("acpm", null, {
         bouton: $("#btn-acpm"),
         libelle: "Arbre couvrant",
         afficher: afficherACPM,
@@ -1262,25 +1243,15 @@
 
   function rendreFichiers() {
     $("#fichiers-gtfs").innerHTML = FICHIERS_GTFS.map((f) => `
-      <tr data-fichier="${f.nom}">
-        <td><span class="fichier">${icone("i-fichier")}<span>${f.nom.replace(/_/g, "_<wbr>")}</span></span><small class="fichier-detail" data-detail></small></td>
+      <tr>
+        <td><span class="fichier">${icone("i-fichier")}<span>${f.nom.replace(/_/g, "_<wbr>")}</span></span></td>
         <td>${f.role}${f.v3 ? '<em class="badge badge-v3">V3</em>' : ""}</td>
-        <td class="num"><svg class="statut-icone" data-statut="attente" role="img" aria-label="en attente"><use href="#st-attente"/></svg></td>
       </tr>`).join("");
   }
 
   function definirStatutNav(nom, statut) {
     const point = $(`[data-nav-statut="${nom}"]`);
     if (point) point.dataset.statut = statut || "";
-  }
-
-  function definirStatutFichier(nom, statut, detail) {
-    const tr = $(`#fichiers-gtfs [data-fichier="${nom}"]`);
-    if (!tr) return;
-    const svg = $(".statut-icone", tr);
-    definirIconeStatut(svg, statut);
-    svg.setAttribute("aria-label", LIBELLES_STATUT[statut] || statut);
-    $("[data-detail]", tr).textContent = detail || "";
   }
 
   function initialiserRechercheGlobale() {
@@ -1377,7 +1348,6 @@
     },
     selectionnerStation,
     stationCliquee,
-    definirStatutFichier,
   };
 
   initialiser();

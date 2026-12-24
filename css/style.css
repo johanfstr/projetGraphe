@@ -1681,18 +1681,6 @@ select.saisie {
 }
 .liste-lignes li + li { border-top: 1px solid var(--bordure-sub); }
 
-.statut-icone {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--gris-400);
-}
-.statut-icone[data-statut="encours"] { color: var(--info); animation: rotation 1.4s linear infinite; }
-.statut-icone[data-statut="succes"] { color: var(--succes); }
-.statut-icone[data-statut="echec"] { color: var(--danger); }
-.statut-icone.pop { animation: pop 400ms var(--ease); }
-
 .actions-rapides { display: flex; flex-direction: column; gap: 8px; }
 .action-carte {
   display: flex;
@@ -1746,10 +1734,6 @@ select.saisie {
 .tableau-fichiers .fichier { display: inline-flex; align-items: center; gap: 8px; color: var(--texte-fort); font-weight: 500; }
 .tableau-fichiers .fichier .icon { color: var(--texte-discret); }
 .tableau-fichiers td:nth-child(2) { color: var(--texte-sub); }
-.tableau-fichiers td:last-child { width: 1%; }
-.tableau-fichiers .statut-icone { margin: 0; vertical-align: middle; }
-.fichier-detail { display: block; margin: 2px 0 0 24px; font-size: 12px; color: var(--texte-discret); }
-.fichier-detail:empty { display: none; }
 .tableau-cadre-libre { max-height: none; }
 
 /* Préférences */

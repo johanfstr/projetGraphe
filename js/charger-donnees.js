@@ -15,17 +15,6 @@
     });
   }
 
-  // Requête HEAD pour ne pas télécharger les gros fichiers
-  window.verifierFichiersGTFS = function () {
-    document.querySelectorAll("#fichiers-gtfs [data-fichier]").forEach(({ dataset }) => {
-      const nom = dataset.fichier;
-      fetch(nom, { method: "HEAD", cache: "no-store" })
-        .then((reponse) => reponse.ok)
-        .catch(() => false)
-        .then((present) => UI.definirStatutFichier(nom, present ? "succes" : "attente"));
-    });
-  };
-
   window.chargerGraphe = function () {
     if (!promesseGraphe) {
       promesseGraphe = chargerJson(FICHIER_GRAPHE)

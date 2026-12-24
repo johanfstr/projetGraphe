@@ -57,7 +57,7 @@
     lignes: ["lignes-trace"],
     stations: ["arrets-points"],
     noms: ["arrets-noms"],
-    itineraire: ["chemin-halo", "chemin-trace", "chemin-correspondances"],
+    itineraire: ["chemin-halo", "chemin-trace", "chemin-correspondances", "chemin-changements"],
     acpm: ["acpm-trace"],
   };
 
@@ -109,7 +109,7 @@
       id: "chemin-halo",
       type: "line",
       source: "chemin",
-      filter: ["!=", ["get", "type"], "correspondance"],
+      filter: ["==", ["get", "type"], "trajet"],
       layout: arrondi,
       paint: { "line-color": fond, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 8, 15, 14] },
     });
@@ -117,7 +117,7 @@
       id: "chemin-trace",
       type: "line",
       source: "chemin",
-      filter: ["!=", ["get", "type"], "correspondance"],
+      filter: ["==", ["get", "type"], "trajet"],
       layout: arrondi,
       paint: { "line-color": ["get", "couleur"], "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 15, 8] },
     });
@@ -154,6 +154,13 @@
         "text-optional": true,
       },
       paint: { "text-color": encre, "text-halo-color": fond, "text-halo-width": 1.5 },
+    });
+    map.addLayer({
+      id: "chemin-changements",
+      type: "circle",
+      source: "chemin",
+      filter: ["==", ["get", "type"], "changement"],
+      paint: { "circle-radius": 7, "circle-color": fond, "circle-stroke-color": encre, "circle-stroke-width": 3 },
     });
     map.addLayer({
       id: "selection-points",
@@ -277,7 +284,10 @@
       } else if (e.type === "correspondance") {
         const a = etapes[k - 1] && coordonnees(etapes[k - 1].arrivee);
         const b = etapes[k + 1] && coordonnees(etapes[k + 1].depart);
-        if (a && b) features.push(ligneGeo([a, b], { type: "correspondance" }));
+        if (a && b) {
+          features.push(ligneGeo([a, b], { type: "correspondance" }));
+          features.push({ type: "Feature", geometry: { type: "MultiPoint", coordinates: [a, b] }, properties: { type: "changement" } });
+        }
       }
     });
     donnees.chemin = { type: "FeatureCollection", features };
@@ -403,13 +413,9 @@
       }
     });
     UI.on("connexite", ({ algorithme }) => verifierConnexite(graphe, algorithme));
-    UI.on("acpm", ({ algorithme }) => {
-      if (algorithme !== "kruskal") throw new Error("Prim n'est pas disponible : choisissez Kruskal.");
-      return kruskal(graphe);
-    });
+    UI.on("acpm", () => kruskal(graphe));
   }
 
-  window.verifierFichiersGTFS();
   window.chargerGraphe()
     .then((graphe) => {
       afficherGraphe(graphe);
