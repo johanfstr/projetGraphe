@@ -1266,6 +1266,22 @@ select.saisie {
   font-size: 13px;
 }
 .carte-liste li + li { border-top: 1px solid var(--bordure-sub); }
+.grille-stats + .carte-liste { margin-top: 8px; }
+.carte-liste-defilante ul { max-height: 340px; overflow: auto; }
+.carte-liste .arete { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+.carte-liste li.ligne-bouton { padding: 0; }
+.ligne-bouton button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  transition: background-color var(--d-rapide);
+}
+.ligne-bouton button:hover { background: var(--fond-sub); }
+.ligne-bouton button:focus-visible { outline-offset: -2px; }
 
 /* Tableaux */
 .tableau-cadre {
@@ -1333,6 +1349,7 @@ select.saisie {
 .onglet:hover { color: var(--texte-fort); box-shadow: inset 0 -2px 0 var(--bordure-forte); }
 .onglet[aria-selected="true"] { color: var(--texte-fort); box-shadow: none; }
 .onglet[aria-selected="true"]::after { transform: scaleX(1); }
+.onglets-remplis .onglet { flex: auto; justify-content: center; padding: 0 6px; white-space: nowrap; }
 .vue-onglet { display: flex; flex-direction: column; gap: 12px; animation: panneau-entree var(--d-lent) var(--ease) both; }
 
 .barre-outils { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }

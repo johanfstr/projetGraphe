@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { estConnexe, construireVoisins, parcourir, verifierConnexite } from './connexite.js';
+import {
+    estConnexe, construireVoisins, parcourir, verifierConnexite,
+    construireArcs, verifierForteConnexite, trouverStationsCritiques,
+} from './connexite.js';
 import { creerUnionFind, kruskal } from './kruskal.js';
 import { construireReseau, chercherItineraire, estActif } from './dijkstra.js';
 
@@ -65,6 +68,37 @@ test('verifierConnexite, un seul sommet et graphe vide', () => {
     assert.equal(verifierConnexite(vide).connexe, true);
     assert.equal(verifierConnexite(vide).sommetsAtteints, 0);
     assert.equal(verifierConnexite(creerGraphe('AB')).connexe, false);
+});
+
+// creerArcs('AB', 'BC') : arcs orientés
+const creerArcs = (...arcs) => arcs.map(([de, vers]) => ({ de, vers, ligne: '1' }));
+
+test('forte connexité : une boucle à sens unique convient, pas un cul-de-sac', () => {
+    const { sommets } = creerGraphe('ABCD');
+    // Antenne A-B à double sens, puis boucle B > C > D > B
+    const boucle = creerArcs('AB', 'BA', 'BC', 'CD', 'DB');
+    const r = verifierForteConnexite(sommets, boucle);
+    assert.equal(r.fortementConnexe, true);
+    assert.deepEqual(r.sensUniques.map(a => a.de.id + a.vers.id), ['BC', 'CD', 'DB']);
+
+    // Sans D > B, le graphe reste connexe mais on ne revient plus de D
+    const casse = verifierForteConnexite(sommets, boucle.slice(0, -1));
+    assert.equal(casse.fortementConnexe, false);
+    assert.equal(casse.atteintsAller, 4);
+    assert.equal(casse.atteintsRetour, 2);
+});
+
+test('stations critiques', () => {
+    const critiques = graphe => trouverStationsCritiques(graphe)
+        .map(c => [c.station.id, c.isolees, c.morceaux]);
+    assert.deepEqual(critiques(chaine), [['B', 1, [1, 1]]]);
+    assert.deepEqual(critiques(cycles), []);
+    // Deux triangles reliés par C, avec une antenne D-G
+    const papillon = creerGraphe('ABCDEFG',
+        ['AB', 1], ['BC', 1], ['CA', 1], ['CD', 1], ['DE', 1], ['EC', 1], ['DG', 1], ['DF', 1]);
+    assert.deepEqual(critiques(papillon), [['C', 2, [4, 2]], ['D', 2, [4, 1, 1]]]);
+    assert.deepEqual(critiques(seul), []);
+    assert.deepEqual(critiques(vide), []);
 });
 
 test('union-find détecte les cycles', () => {
@@ -264,6 +298,46 @@ test('dijkstra, plusieurs itinéraires', () => {
     assert.deepEqual(liste.map(lignes), [['2', '3'], ['1']]);
 });
 
+const arriveAvant = (heure, options) => ({ type: 'arrivee', heure, ...options });
+const bornes = it => [it.etapes[0].depart.heure, it.etapes.at(-1).arrivee.heure];
+// Suite des stations traversées, tronçons mis bout à bout
+const parcourues = it => it.etapes.filter(e => e.type === 'trajet')
+    .flatMap(e => [e.depart.station, ...e.arrets, e.arrivee.station].map(s => s.nom))
+    .filter((nom, i, noms) => nom !== noms[i - 1]);
+
+test('dijkstra, arriver avant avec plusieurs itinéraires : aucun n\'arrive trop tard', () => {
+    const liste = itineraire(reseauAuChoix(), 'A', 'D', arriveAvant('08:24', { alternatives: true }));
+    assert.deepEqual(liste.map(lignes), [['2', '3'], ['1']]);
+    // La ligne 1 de 08:20 arriverait à 08:25 : il faut proposer celle de 08:00
+    assert.deepEqual(liste.map(bornes), [['08:20', '08:23'], ['08:00', '08:05']]);
+});
+
+test('dijkstra, arriver avant avec moins de correspondances : l\'heure limite est respectée', () => {
+    const reseau = creerReseau(
+        [['1', 'AEFGHD', ['08:20']], ['2', 'AB', ['08:20']], ['3', 'BD', ['08:22']]],
+        [[['B', '2'], ['B', '3'], 30]]);
+    const it = itineraire(reseau, 'A', 'D', arriveAvant('08:24', { critere: 'correspondances', date: '2024-01-01' }));
+    assert.deepEqual(lignes(it), ['2', '3']);
+    assert.deepEqual(bornes(it), ['08:20', '08:23']);
+});
+
+// Comme la 7 bis : A-B à double sens, puis la boucle B > C > D > B parcourue dans un seul sens
+const reseauEnBoucle = () => creerReseau([['1', 'ABCDBA', ['08:00', '08:10']]]);
+
+test('dijkstra, boucle à sens unique : on fait le tour', () => {
+    for (const version of ['2', '3']) {
+        assert.deepEqual(parcourues(itineraire(reseauEnBoucle(), 'D', 'C', { version })), ['D', 'B', 'C']);
+    }
+});
+
+test('dijkstra, arriver avant dans une boucle à sens unique', () => {
+    // D > B avec le premier train (08:03), puis B > C avec le second (08:11)
+    const it = itineraire(reseauEnBoucle(), 'D', 'C', arriveAvant('08:15'));
+    assert.deepEqual(bornes(it), ['08:03', '08:12']);
+    // Le premier jour de la période, il n'y a pas de train la veille
+    assert.equal(itineraire(reseauEnBoucle(), 'D', 'C', arriveAvant('08:11', { date: '2024-01-01' })), null);
+});
+
 test('dijkstra, option RER', () => {
     const reseau = creerReseau([['1', 'ABC', ['08:00']], ['A', 'AC', ['08:00']], ['A', 'CD', ['08:05']]]);
     assert.deepEqual(lignes(itineraire(reseau, 'A', 'C')), ['1']);
@@ -286,6 +360,34 @@ test('dijkstra sur le métro (horaires.json)', async () => {
     const it = itineraire(reseau, id('Gare de Lyon'), id('Opéra'), { heure: '08:30' });
     assert.deepEqual(it.etapes.filter(e => e.type === 'trajet').map(e => e.ligne), ['14', '7']);
     assert.equal(it.etapes.at(-1).arrivee.heure, '08:40');
+});
+
+test('métro : fortement connexe, sens uniques sur les lignes 10 et 7 bis', async () => {
+    const lire = async (nom) => JSON.parse(await readFile(new URL(`../${nom}`, import.meta.url), 'utf8'));
+    const metro = await lire('graphe.json');
+    const horaires = await lire('horaires.json');
+    const r = verifierForteConnexite(metro.sommets, construireArcs(horaires));
+    assert.equal(r.fortementConnexe, true);
+    assert.equal(r.atteintsAller, 308);
+    assert.equal(r.atteintsRetour, 308);
+    assert.deepEqual([...new Set(r.sensUniques.map(a => a.ligne))].sort(), ['10', '7B']);
+
+    // Boucle de la 7 bis : pour aller de Danube au Pré-Saint-Gervais, il faut faire le tour
+    const id = (nom) => metro.sommets.find(s => s.nom === nom).id;
+    const it = itineraire(construireReseau(metro, horaires), id('Danube'), id('Pré-Saint-Gervais'), { version: '2' });
+    assert.deepEqual(parcourues(it), ['Danube', 'Botzaris', 'Place des Fêtes', 'Pré-Saint-Gervais']);
+});
+
+test('métro : les stations critiques sont confirmées en fermant chaque station', async () => {
+    const metro = JSON.parse(await readFile(new URL('../graphe.json', import.meta.url), 'utf8'));
+    const fermer = id => verifierConnexite({
+        sommets: metro.sommets.filter(s => s.id !== id),
+        aretes: metro.aretes.filter(a => a.a !== id && a.b !== id),
+    }).composantes.map(c => c.taille).sort((a, b) => b - a);
+
+    const attendues = metro.sommets.map(s => [s.id, fermer(s.id)]).filter(([, morceaux]) => morceaux.length > 1);
+    const trouvees = trouverStationsCritiques(metro).map(c => [c.station.id, c.morceaux]);
+    assert.deepEqual(trouvees.sort(), attendues.sort());
 });
 
 test('réseau du métro (graphe.json)', async () => {

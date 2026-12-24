@@ -9,6 +9,7 @@
   const PARIS = { center: [2.3488, 48.8534], zoom: 11.5 };
   const COULEUR_ACPM = "#7b58cf";
   const COULEUR_ACPM_COURANTE = "#fc6d26";
+  const COULEUR_CRITIQUE = "#dd2b0e";
 
   if (!window.maplibregl) {
     UI.toast("Le plan n'a pas pu être chargé : vérifiez la connexion internet.", { type: "danger", duree: 8000 });
@@ -50,15 +51,16 @@
   // Les données sont gardées ici pour être remises après un changement de thème
   const vide = () => ({ type: "FeatureCollection", features: [] });
   const arrets = new Map();
-  const donnees = { lignes: vide(), chemin: vide(), acpm: vide(), selection: vide() };
+  const donnees = { lignes: vide(), chemin: vide(), acpm: vide(), critiques: vide(), selection: vide() };
   const selection = { depart: null, arrivee: null };
-  const visibilite = { lignes: true, stations: true, noms: document.getElementById("pref-noms").checked, itineraire: true, acpm: true };
+  const visibilite = { lignes: true, stations: true, noms: document.getElementById("pref-noms").checked, itineraire: true, acpm: true, critiques: true };
   const COUCHES = {
     lignes: ["lignes-trace"],
     stations: ["arrets-points"],
     noms: ["arrets-noms"],
     itineraire: ["chemin-halo", "chemin-trace", "chemin-correspondances", "chemin-changements"],
     acpm: ["acpm-trace"],
+    critiques: ["critiques-halo"],
   };
 
   const collectionArrets = () => ({ type: "FeatureCollection", features: [...arrets.values()] });
@@ -81,6 +83,7 @@
     map.addSource("acpm", { type: "geojson", data: donnees.acpm });
     map.addSource("chemin", { type: "geojson", data: donnees.chemin });
     map.addSource("arrets", { type: "geojson", data: collectionArrets() });
+    map.addSource("critiques", { type: "geojson", data: donnees.critiques });
     map.addSource("selection", { type: "geojson", data: donnees.selection });
 
     map.addLayer({
@@ -128,6 +131,18 @@
       filter: ["==", ["get", "type"], "correspondance"],
       layout: arrondi,
       paint: { "line-color": sombre ? "#bfbfc3" : "#535158", "line-width": 2.5, "line-dasharray": [0.5, 2] },
+    });
+    map.addLayer({
+      id: "critiques-halo",
+      type: "circle",
+      source: "critiques",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 6, 13, 9, 16, 14],
+        "circle-color": COULEUR_CRITIQUE,
+        "circle-opacity": 0.25,
+        "circle-stroke-color": COULEUR_CRITIQUE,
+        "circle-stroke-width": 1.5,
+      },
     });
     map.addLayer({
       id: "arrets-points",
@@ -310,6 +325,14 @@
     majSource("acpm", donnees.acpm);
   }
 
+  function marquerCritiques(stations) {
+    donnees.critiques = {
+      type: "FeatureCollection",
+      features: stations.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: coordonnees(s) }, properties: {} })),
+    };
+    majSource("critiques", donnees.critiques);
+  }
+
   function rafraichirSelection() {
     donnees.selection = {
       type: "FeatureCollection",
@@ -347,6 +370,7 @@
   UI.on("mode-selection", () => { if (popup) popup.remove(); });
   UI.on("itineraire-affiche", tracerItineraire);
   UI.on("acpm-etape", ({ index, etapes }) => tracerACPM(etapes, index));
+  UI.on("critiques-affichees", marquerCritiques);
 
   function afficherReseau({ sommets, aretes }) {
     const parId = new Map(sommets.map((s) => [s.id, s]));
@@ -390,7 +414,8 @@
 
   async function brancherAlgorithmes(graphe) {
     const { kruskal } = await import("../Version2_Version3/kruskal.js");
-    const { verifierConnexite } = await import("../Version2_Version3/connexite.js");
+    const { verifierConnexite, construireArcs, verifierForteConnexite, trouverStationsCritiques } =
+      await import("../Version2_Version3/connexite.js");
     const { construireReseau, chercherItineraire } = await import("../Version2_Version3/dijkstra.js");
     const { ajouterRer } = await import("../Version2_Version3/rer.js");
 
@@ -413,6 +438,9 @@
       }
     });
     UI.on("connexite", ({ algorithme }) => verifierConnexite(graphe, algorithme));
+    UI.on("forte-connexite", async () =>
+      verifierForteConnexite(graphe.sommets, construireArcs(await window.chargerHoraires())));
+    UI.on("critiques", () => trouverStationsCritiques(graphe));
     UI.on("acpm", () => kruskal(graphe));
   }
 
