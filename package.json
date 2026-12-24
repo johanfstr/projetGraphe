@@ -1,0 +1,14 @@
+{
+  "name": "metro-efrei-dodo",
+  "version": "3.0.0",
+  "description": "Graphe du métro parisien : connexité, arbre couvrant minimal et itinéraires",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "python lancer.py",
+    "test": "node --test Version2_Version3/grapheTest.js"
+  }
+}
