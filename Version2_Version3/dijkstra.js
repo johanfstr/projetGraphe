@@ -1,6 +1,7 @@
 // Dijkstra sur les quais. Version 2 : durées fixes, version 3 : horaires réels.
 const JOUR = 86400;
 const ALTERNATIVES_MAX = 3;
+const DETOUR_MAX = 3600;
 
 export const estRer = ligne => /^[A-E]$/.test(ligne);
 
@@ -210,7 +211,7 @@ function dijkstra(quais, { sources, arrivees, heure, jours, pmr, autorise, paret
 
     // Sur un quai non accessible, on reste dans son train : l'état dépend alors du parcours
     const libre = quai => !pmr || quais[quai].pmr;
-    const cle = ({ quai, arc }) => (libre(quai) ? quai : `${quai}/${(arc.course?.parcours ?? arc.parcours).id}`);
+    const cle = ({ quai, arc }) => (libre(quai) ? `${quai}${arc?.aPied ? 'p' : ''}` : `${quai}/${(arc.course?.parcours ?? arc.parcours).id}`);
 
     function ajouter(etiquette) {
         if (etiquette.changements < limite && etiquette.changements < (traites.get(cle(etiquette)) ?? Infinity)) {
@@ -261,7 +262,8 @@ function dijkstra(quais, { sources, arrivees, heure, jours, pmr, autorise, paret
             // Version 2 : correspondance instantanée dans une même station
             const marche = !jours && quais[vers].station === quais[quai].station ? 0 : duree;
             ajouter({
-                quai: vers, temps: temps + marche, changements: changements + 1,
+                quai: vers, temps: temps + marche,
+                changements: changements + (arc.aPied ? 0 : 1),
                 arc: { de: quai, vers, depart: temps, arrivee: temps + marche, aPied: true },
                 precedent: etiquette,
             });
@@ -381,6 +383,7 @@ function decrireItineraire(reseau, chemin, heureDepart, avecHeures) {
 
     return {
         duree: heure - heureDepart,
+        veille: heureDepart < 0,
         attente: attenteTotale,
         attenteDepart,
         correspondances: etapes.filter(e => e.type === 'correspondance' && !e.memeLigne).length,
@@ -417,9 +420,12 @@ function calculer(reseau, requete, gares, lignesExclues, avecCompromis) {
         autorise,
         pareto: avecCompromis || moinsDeChangements,
     };
-    const choisir = solutions => (moinsDeChangements ? solutions.at(-1) : solutions[0]);
+    const choisir = solutions => (moinsDeChangements
+        ? solutions.findLast(s => s.temps <= solutions[0].temps + DETOUR_MAX)
+        : solutions[0]);
     const avecHeures = version === '3';
     let { heure, jours } = avecHeures ? lireHoraire(reseau, horaire) : { heure: 0, jours: null };
+    let heureLimite = Infinity;
 
     // Arriver avant : on cherche d'abord le départ le plus tardif dans le réseau en miroir
     if (avecHeures && horaire.type === 'arrivee') {
@@ -432,10 +438,11 @@ function calculer(reseau, requete, gares, lignesExclues, avecCompromis) {
             jours: jours.map(j => ({ ...j, decalage: -j.decalage })),
         }));
         if (!retour) return null;
+        heureLimite = heure;
         heure = -retour.temps;
     }
 
-    const solutions = dijkstra(reseau.quais, { ...options, heure, jours });
+    const solutions = dijkstra(reseau.quais, { ...options, heure, jours }).filter(s => s.temps <= heureLimite);
     const solution = choisir(solutions);
     if (!solution) return null;
 
