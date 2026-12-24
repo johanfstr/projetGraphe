@@ -1,4 +1,4 @@
-// Extrait les horaires du métro et du RER pour la Version 3 et écrit horaires.json.
+// Construit horaires.json (métro et RER) pour la version 3.
 // À lancer depuis la racine du projet : node Version2_Version3/horaires.js
 import { writeFile } from 'node:fs/promises';
 import { lireCsv, heureEnSecondes } from './csv.js';
@@ -44,7 +44,7 @@ for await (const s of lireCsv('./stops.txt')) {
     });
 }
 
-// Les quais, services, profils et parcours sont numérotés pour réduire la taille du fichier
+// On utilise des numéros à la place des identifiants pour réduire la taille du fichier
 function numeroter(index, liste, cle, valeur) {
     if (!index.has(cle)) {
         index.set(cle, liste.length);

@@ -7,7 +7,7 @@
   <meta name="description" content="Exploration du réseau du métro parisien : itinéraires, connexité et arbre couvrant de poids minimum." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fca326'/%3E%3Cstop offset='.55' stop-color='%23fc6d26'/%3E%3Cstop offset='1' stop-color='%23e24329'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='url(%23g)'/%3E%3Cpath d='M9 23V11l7 8 7-8v12' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script>
-    // Applique le thème et les préférences avant le premier rendu (évite un flash de mauvais thème)
+    // Thème appliqué avant l'affichage pour éviter un flash
     (function () {
       try {
         var p = JSON.parse(localStorage.getItem("med:preferences") || "{}");
@@ -16,7 +16,6 @@
         var html = document.documentElement;
         html.classList.add("preload");
         html.dataset.theme = theme;
-        if (p.mouvementReduit) html.classList.add("mouvement-reduit");
         if (p.sidebarReduite) html.classList.add("sidebar-reduite-init");
       } catch (e) {}
     })();
@@ -34,9 +33,7 @@
 <body>
   <a class="skip-link" href="#drawer">Aller au panneau de commande</a>
 
-  <!-- ===================================================================
-       Icônes (sprite SVG, 16 × 16, trait = currentColor)
-       =================================================================== -->
+  <!-- Icônes -->
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
       <linearGradient id="grad-logo" x1="0" y1="0" x2="1" y2="1">
@@ -58,8 +55,6 @@
     <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></symbol>
     <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.75" /><path d="m10.5 10.5 3.75 3.75" /></symbol>
     <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" /><path d="M6.25 6.3a1.85 1.85 0 0 1 3.6.55c0 1.25-1.85 1.55-1.85 2.65" /><path d="M8 11.6v.05" stroke-width="2" /></symbol>
-    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" /></symbol>
-    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.25 9.9A5.5 5.5 0 0 1 6.1 2.75a5.5 5.5 0 1 0 7.15 7.15Z" /></symbol>
     <symbol id="i-overview" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.1" /><rect x="9" y="2.25" width="4.75" height="4.75" rx="1.1" /><rect x="2.25" y="9" width="4.75" height="4.75" rx="1.1" /><rect x="9" y="9" width="4.75" height="4.75" rx="1.1" /></symbol>
     <symbol id="i-route" viewBox="0 0 16 16"><circle cx="3.75" cy="12.25" r="1.75" /><circle cx="12.25" cy="3.75" r="1.75" /><path d="M5.5 12.25h4.75a2.25 2.25 0 0 0 0-4.5h-4.5a2.25 2.25 0 0 1 0-4.5h4.75" /></symbol>
     <symbol id="i-graphe" viewBox="0 0 16 16"><circle cx="3.5" cy="4" r="1.75" /><circle cx="12.5" cy="4" r="1.75" /><circle cx="8" cy="12.5" r="1.75" /><path d="M5.25 4h5.5M4.35 5.55l2.8 5.4M11.65 5.55l-2.8 5.4" /></symbol>
@@ -86,7 +81,6 @@
     <symbol id="i-alerte" viewBox="0 0 16 16"><path d="M7.1 2.6a1.05 1.05 0 0 1 1.8 0l5.2 9.4a1.05 1.05 0 0 1-.9 1.55H2.8a1.05 1.05 0 0 1-.9-1.55z" /><path d="M8 6.5v3" /><path d="M8 11.3v.05" stroke-width="2" /></symbol>
     <symbol id="i-cible" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.75" /><circle cx="8" cy="8" r="1.25" fill="currentColor" /><path d="M8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75" /></symbol>
     <symbol id="i-couches" viewBox="0 0 16 16"><path d="M8 2.25 14 5.5 8 8.75 2 5.5z" /><path d="m2 8.5 6 3.25 6-3.25M2 11.25l6 3.25 6-3.25" /></symbol>
-    <symbol id="i-panneau" viewBox="0 0 16 16"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" /><path d="M9.75 2.25v11.5" /></symbol>
     <symbol id="i-externe" viewBox="0 0 16 16"><path d="M9.25 2.25h4.5v4.5M13.75 2.25 7.5 8.5" /><path d="M11.75 9.5v3a1.25 1.25 0 0 1-1.25 1.25h-7a1.25 1.25 0 0 1-1.25-1.25v-7A1.25 1.25 0 0 1 3.5 4.25h3" /></symbol>
     <symbol id="i-fichier" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v8.25a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z" /><path d="M9 1.75V5h3.25" /></symbol>
     <symbol id="i-metro" viewBox="0 0 16 16"><rect x="3.5" y="1.75" width="9" height="10" rx="2.5" /><path d="M3.5 7h9M5.5 11.75 4 14.25M10.5 11.75l1.5 2.5" /><path d="M6 9.4v.05M10 9.4v.05" stroke-width="1.8" /></symbol>
@@ -108,9 +102,6 @@
     <symbol id="st-echec" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.25" fill="currentColor" stroke="none" /><path d="m5.75 5.75 4.5 4.5M10.25 5.75l-4.5 4.5" fill="none" stroke="#fff" stroke-width="1.6" /></symbol>
   </svg>
 
-  <!-- ===================================================================
-       Corps : carte plein cadre + barre latérale + panneau de commande
-       =================================================================== -->
   <div class="app-corps" id="app-corps">
 
     <div class="scene">
@@ -122,9 +113,9 @@
       </div>
     </div>
 
-    <!-- Barre latérale ------------------------------------------------ -->
+    <!-- Barre latérale -->
     <nav class="sidebar" id="sidebar" aria-label="Navigation principale">
-      <a class="sidebar-projet" href="#/overview" aria-label="Métro, Efrei, Dodo — vue d'ensemble">
+      <a class="sidebar-projet" href="#/overview" aria-label="Métro, Efrei, Dodo : vue d'ensemble">
         <svg class="marque-logo" aria-hidden="true"><use href="#logo" /></svg>
         <span class="sidebar-texte">
           <strong>Métro, Efrei, Dodo</strong>
@@ -163,7 +154,7 @@
     </nav>
     <div class="voile" id="voile" hidden></div>
 
-    <!-- Barre de contexte (fil d'Ariane + outils carte) ---------------- -->
+    <!-- Barre du haut -->
     <div class="barre-contexte">
       <button class="btn btn-defaut btn-sm btn-icone btn-menu-mobile" id="btn-menu" type="button" aria-controls="sidebar" aria-expanded="true" data-tooltip="Afficher ou réduire le menu ([)">
         <svg class="icon"><use href="#i-menu" /></svg><span class="sr-only">Menu</span>
@@ -200,20 +191,10 @@
             </div>
           </div>
         </div>
-        <div class="groupe-btn">
-          <button class="btn btn-defaut btn-sm btn-icone" id="btn-theme" type="button" data-tooltip="Passer en thème sombre">
-            <svg class="icon icon-theme-clair"><use href="#i-moon" /></svg>
-            <svg class="icon icon-theme-sombre"><use href="#i-sun" /></svg>
-            <span class="sr-only">Changer de thème</span>
-          </button>
-        </div>
-        <button class="btn btn-defaut btn-sm btn-icone" id="btn-panneau" type="button" aria-controls="drawer" aria-expanded="true" data-tooltip="Masquer le panneau (])">
-          <svg class="icon"><use href="#i-panneau" /></svg><span class="sr-only">Afficher ou masquer le panneau</span>
-        </button>
       </div>
     </div>
 
-    <!-- Panneau de commande rétractable -------------------------------- -->
+    <!-- Panneau latéral -->
     <aside class="drawer" id="drawer" aria-labelledby="drawer-titre" tabindex="-1">
       <header class="drawer-entete">
         <div class="drawer-titres">
@@ -227,7 +208,7 @@
 
       <div class="drawer-corps" id="drawer-corps">
 
-        <!-- ============ Vue d'ensemble ============ -->
+        <!-- Vue d'ensemble -->
         <section class="panneau" data-panel="overview" data-titre="Vue d'ensemble" data-surtitre="Projet">
           <div class="projet-entete">
             <svg class="projet-logo"><use href="#logo" /></svg>
@@ -268,7 +249,7 @@
           </div>
         </section>
 
-        <!-- ============ Itinéraire ============ -->
+        <!-- Itinéraire -->
         <section class="panneau" data-panel="itineraire" data-titre="Itinéraire" data-surtitre="Analyse" hidden>
           <form class="form-itineraire" id="form-itineraire" novalidate autocomplete="off">
             <div class="trajet-champs">
@@ -401,7 +382,7 @@
           </div>
         </section>
 
-        <!-- ============ Connexité ============ -->
+        <!-- Connexité -->
         <section class="panneau" data-panel="connexite" data-titre="Connexité du réseau" data-surtitre="Analyse" hidden>
           <p class="panneau-intro">Vérifie qu'il existe un chemin entre toute paire de stations&nbsp;: le graphe est connexe si un seul parcours atteint tous les sommets.</p>
 
@@ -447,11 +428,11 @@
 
           <div class="encart">
             <h3><svg class="icon"><use href="#i-info" /></svg>Complexité</h3>
-            <p><code>O(V + E)</code> — chaque sommet est visité une fois et chaque arête examinée au plus deux fois (graphe non orienté, liste d'adjacence).</p>
+            <p><code>O(V + E)</code> : chaque sommet est visité une fois et chaque arête examinée au plus deux fois (graphe non orienté, liste d'adjacence).</p>
           </div>
         </section>
 
-        <!-- ============ ACPM ============ -->
+        <!-- ACPM -->
         <section class="panneau" data-panel="acpm" data-titre="Arbre couvrant minimal" data-surtitre="Analyse" hidden>
           <p class="panneau-intro">Arbre couvrant de poids minimum calculé sur le graphe statique, non orienté et pondéré par les durées de parcours.</p>
 
@@ -516,7 +497,7 @@
           </div>
         </section>
 
-        <!-- ============ Réseau ============ -->
+        <!-- Réseau -->
         <section class="panneau" data-panel="reseau" data-titre="Lignes et stations" data-surtitre="Réseau" hidden>
           <div class="onglets" role="tablist" aria-label="Réseau">
             <button class="onglet" type="button" role="tab" id="onglet-lignes" aria-controls="vue-lignes" aria-selected="true">Lignes <span class="badge badge-neutre" data-stat="lignes">16</span></button>
@@ -547,7 +528,7 @@
           </div>
         </section>
 
-        <!-- ============ Données GTFS ============ -->
+        <!-- Données GTFS -->
         <section class="panneau" data-panel="donnees" data-titre="Données GTFS" data-surtitre="Réseau" hidden>
 
           <div class="tableau-cadre tableau-cadre-libre">
@@ -558,7 +539,7 @@
           </div>
         </section>
 
-        <!-- ============ Paramètres ============ -->
+        <!-- Paramètres -->
         <section class="panneau" data-panel="parametres" data-titre="Paramètres" data-surtitre="Préférences" hidden>
           <h3 class="titre-section titre-section-haut">Apparence</h3>
           <fieldset class="cartes-theme" aria-label="Thème">
@@ -569,8 +550,11 @@
 
           <h3 class="titre-section">Accessibilité et carte</h3>
           <div class="liste-reglages">
-            <label class="reglage"><span><strong>Réduire les animations</strong><small>Désactive les transitions et les effets animés</small></span><input type="checkbox" class="interrupteur" id="pref-mouvement" /></label>
-            <label class="reglage"><span><strong>Noms des stations</strong><small>Étiquettes affichées à partir du zoom 13</small></span><input type="checkbox" class="interrupteur" id="pref-noms" checked /></label>
+            <label class="reglage"><span><strong>Tracés des lignes</strong></span><input type="checkbox" class="interrupteur" data-couche="lignes" checked /></label>
+            <label class="reglage"><span><strong>Stations</strong></span><input type="checkbox" class="interrupteur" data-couche="stations" checked /></label>
+            <label class="reglage"><span><strong>Noms des stations</strong><small>Étiquettes affichées en zoomant</small></span><input type="checkbox" class="interrupteur" id="pref-noms" data-couche="noms" checked /></label>
+            <label class="reglage"><span><strong>Itinéraire calculé</strong></span><input type="checkbox" class="interrupteur" data-couche="itineraire" checked /></label>
+            <label class="reglage"><span><strong>Arbre couvrant</strong></span><input type="checkbox" class="interrupteur" data-couche="acpm" checked /></label>
           </div>
 
           <button class="btn btn-defaut btn-bloc" type="button" data-ouvrir-aide>

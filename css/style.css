@@ -1,13 +1,4 @@
-/* =========================================================================
-   Métro, Efrei, Dodo — feuille de style
-   Inspirée du design system Pajamas (GitLab) : sobre, dense et lisible.
-   Sommaire : 1. Jetons · 2. Base · 3. Barre de contexte · 4. Structure
-   5. Barre latérale · 6. Barre de contexte · 7. Panneau · 8. Composants
-   9. Itinéraire · 10. Analyse · 11. Réseau et données · 12. Préférences
-   13. Superpositions · 14. Carte · 15. Animations · 16. Adaptatif
-   ========================================================================= */
-
-/* ---------- 1. Jetons ---------------------------------------------------- */
+/* Variables */
 :root {
   --police: "Inter", "GitLab Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", "GitLab Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -158,7 +149,7 @@
 
 }
 
-/* ---------- 2. Base ------------------------------------------------------ */
+/* Base */
 *,
 *::before,
 *::after { box-sizing: border-box; }
@@ -287,10 +278,6 @@ kbd {
   transition: background-color 300ms var(--ease), border-color 300ms var(--ease), color 300ms var(--ease), fill 300ms var(--ease), box-shadow 300ms var(--ease) !important;
 }
 
-.icon-theme-sombre { display: none; }
-[data-theme="dark"] .icon-theme-clair { display: none; }
-[data-theme="dark"] .icon-theme-sombre { display: block; }
-
 .btn.btn-menu-mobile { display: none; flex-shrink: 0; }
 
 .marque-logo { width: 32px; height: 32px; flex-shrink: 0; overflow: visible; }
@@ -342,7 +329,7 @@ kbd {
 .recherche-globale:focus-within .kbd-indice { opacity: 0; }
 .recherche-globale .menu-deroulant { color: var(--texte); }
 
-/* ---------- 4. Structure ------------------------------------------------- */
+/* Structure */
 .app-corps {
   --sb: var(--l-sidebar);
   --dr: 0px;
@@ -363,7 +350,7 @@ kbd {
 }
 #map { position: absolute; inset: 0; }
 
-/* ---------- 5. Barre latérale -------------------------------------------- */
+/* Barre latérale */
 .sidebar {
   position: absolute;
   top: 0;
@@ -530,7 +517,7 @@ kbd {
   animation: fondu var(--d) var(--ease);
 }
 
-/* ---------- 6. Barre de contexte ----------------------------------------- */
+/* Barre du haut */
 .barre-contexte {
   position: absolute;
   top: 0;
@@ -606,7 +593,7 @@ kbd {
 }
 
 
-/* ---------- 7. Panneau rétractable --------------------------------------- */
+/* Panneau latéral */
 .drawer {
   position: absolute;
   top: 0;
@@ -682,7 +669,7 @@ kbd {
 }
 .titre-section-haut { margin-top: 0; }
 
-/* ---------- 8. Composants ------------------------------------------------ */
+/* Composants */
 
 /* Boutons */
 .btn {
@@ -947,16 +934,15 @@ select.saisie {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc(50% - 3px);
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 5px);
   border-radius: 3px;
   background: var(--fond);
-  box-shadow: var(--ombre-1);
   transition: transform var(--d-lent) var(--ease);
 }
-.segmente:has(label:nth-of-type(2) input:checked)::before { transform: translateX(calc(100% + 2px)); }
+.segmente:has(label:nth-of-type(2) input:checked)::before { transform: translateX(calc(100% + 4px)); }
 .segmente label { position: relative; display: flex; min-width: 0; }
 .segmente input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .segmente span {
@@ -1351,7 +1337,7 @@ select.saisie {
 
 .barre-outils { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 
-/* ---------- 9. Itinéraire ------------------------------------------------ */
+/* Itinéraire */
 .form-itineraire { display: flex; flex-direction: column; }
 .form-itineraire > * + * { margin-top: 16px; }
 .form-itineraire > .repliable { margin-top: 0; }
@@ -1611,7 +1597,7 @@ select.saisie {
   font-weight: 500;
 }
 
-/* ---------- 10. Connexité et ACPM ---------------------------------------- */
+/* Connexité et ACPM */
 .lecteur {
   display: flex;
   flex-direction: column;
@@ -1657,7 +1643,7 @@ select.saisie {
 .tableau-etapes tr.est-courante:hover { background: var(--fond-selection); }
 .tableau-etapes tr.est-rejetee td:nth-child(2) { color: var(--texte-discret); text-decoration: line-through; }
 
-/* ---------- 11. Réseau, données, vue d'ensemble -------------------------- */
+/* Réseau, données, vue d'ensemble */
 .projet-entete { display: flex; align-items: center; gap: 14px; }
 .projet-logo {
   width: 56px;
@@ -1766,7 +1752,7 @@ select.saisie {
 .fichier-detail:empty { display: none; }
 .tableau-cadre-libre { max-height: none; }
 
-/* ---------- 12. Préférences ---------------------------------------------- */
+/* Préférences */
 .cartes-theme { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .carte-theme {
   position: relative;
@@ -1816,7 +1802,7 @@ select.saisie {
 .reglage strong { font-weight: 500; color: var(--texte-fort); }
 .reglage small { font-size: 12px; color: var(--texte-discret); }
 
-/* ---------- 13. Superpositions : infobulle, toasts, modale --------------- */
+/* Infobulle, toasts, modale */
 .infobulle {
   position: fixed;
   z-index: 90;
@@ -1914,7 +1900,7 @@ select.saisie {
 .tableau-raccourcis td:first-child { width: 96px; }
 .tableau-raccourcis tbody tr:hover { background: none !important; }
 
-/* ---------- 14. Carte, contrôles -------------------------------- */
+/* Carte */
 .maplibregl-map { font-family: var(--police); }
 .maplibregl-ctrl-top-right {
   top: var(--h-contexte);
@@ -2017,7 +2003,7 @@ select.saisie {
 }
 .bandeau-selection > .icon { color: #9dc7f1; }
 
-/* ---------- 15. Animations ----------------------------------------------- */
+/* Animations */
 @keyframes rotation { to { transform: rotate(360deg); } }
 @keyframes fondu { from { opacity: 0; } }
 @keyframes fondu-sortie { to { opacity: 0; } }
@@ -2039,7 +2025,7 @@ select.saisie {
 @keyframes phare { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
 @keyframes bonnet { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-10deg); } 60% { transform: rotate(6deg); } }
 
-/* ---------- 16. Adaptatif ------------------------------------------------ */
+/* Responsive */
 @media (max-width: 1279px) {
   :root { --l-drawer: 380px; }
   .segmente small { display: none; }
@@ -2075,7 +2061,6 @@ select.saisie {
   .drawer { width: 100%; }
 }
 
-/* Mouvement réduit : préférence système ou réglage de l'application */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2085,12 +2070,4 @@ select.saisie {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-.mouvement-reduit *,
-.mouvement-reduit *::before,
-.mouvement-reduit *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
 }

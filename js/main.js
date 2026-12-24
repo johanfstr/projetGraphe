@@ -1,9 +1,4 @@
-/* =========================================================================
-   Carte : rendu MapLibre GL avec les tuiles vectorielles OpenFreeMap.
-
-   Affiche les tracés des lignes, l'itinéraire, l'ACPM et les stations, puis
-   branche les algorithmes (Dijkstra, parcours BFS/DFS, Kruskal) sur l'interface.
-   ========================================================================= */
+// Carte MapLibre et branchement des algorithmes sur l'interface
 (function () {
   "use strict";
 
@@ -52,11 +47,9 @@
     if (map.isStyleLoaded()) map.redraw();
   }).observe(conteneur);
 
-  /* ---------------------------------------------------------------------
-     Données affichées (conservées pour être rejouées après un changement de style)
-     --------------------------------------------------------------------- */
+  // Les données sont gardées ici pour être remises après un changement de thème
   const vide = () => ({ type: "FeatureCollection", features: [] });
-  const arrets = new Map(); // stop_id -> Feature GeoJSON
+  const arrets = new Map();
   const donnees = { lignes: vide(), chemin: vide(), acpm: vide(), selection: vide() };
   const selection = { depart: null, arrivee: null };
   const visibilite = { lignes: true, stations: true, noms: document.getElementById("pref-noms").checked, itineraire: true, acpm: true };
@@ -184,23 +177,17 @@
     });
   }
 
-  // Déclenché au premier chargement et après chaque changement de thème
   map.on("style.load", ajouterCouches);
 
-  /* ---------------------------------------------------------------------
-     Arrêts : source GeoJSON pour rester fluide avec ~300 stations
-     --------------------------------------------------------------------- */
   let synchronisation = 0;
   function rafraichirArrets() {
     majSource("arrets", collectionArrets());
-    // L'autocomplétion et l'onglet « Stations » reflètent les arrêts affichés
     cancelAnimationFrame(synchronisation);
     synchronisation = requestAnimationFrame(() => {
       UI.definirStations([...arrets.values()].map((f) => stationDepuisFeature(f)));
     });
   }
 
-  /** Enregistre un arrêt au format de stops.txt, complété par ses lignes et la couleur de son contour. */
   function enregistrerArret(arret) {
     const lat = parseFloat(arret.stop_lat);
     const lon = parseFloat(arret.stop_lon);
@@ -208,7 +195,7 @@
 
     arrets.set(arret.stop_id, {
       type: "Feature",
-      geometry: { type: "Point", coordinates: [lon, lat] }, // GeoJSON = [lon, lat]
+      geometry: { type: "Point", coordinates: [lon, lat] },
       properties: { stop_id: arret.stop_id, stop_name: arret.stop_name, couleur: arret.couleur, lignes: (arret.lignes || []).join(",") },
     });
   }
@@ -237,9 +224,6 @@
     return f ? f.geometry.coordinates : null;
   }
 
-  /* ---------------------------------------------------------------------
-     Popup d'une station : départ / arrivée en un clic
-     --------------------------------------------------------------------- */
   let popup = null;
 
   function ouvrirPopup(station, position) {
@@ -272,10 +256,6 @@
   map.on("mouseenter", "arrets-points", () => { map.getCanvas().style.cursor = "pointer"; });
   map.on("mouseleave", "arrets-points", () => { map.getCanvas().style.cursor = ""; });
 
-  /* ---------------------------------------------------------------------
-     Tracés : lignes, itinéraire, arbre couvrant, sélection
-     --------------------------------------------------------------------- */
-  /** Tracés des lignes : Features LineString avec les propriétés { ligne: "7", couleur: "#F49FB3" }. */
   function definirTraces(features) {
     donnees.lignes = { type: "FeatureCollection", features };
     majSource("lignes", donnees.lignes);
@@ -331,9 +311,6 @@
     majSource("selection", donnees.selection);
   }
 
-  /* ---------------------------------------------------------------------
-     Écoute de l'interface
-     --------------------------------------------------------------------- */
   UI.on("theme", (t) => map.setStyle(STYLES[t], { diff: false }));
   UI.on("disposition", (d) => {
     majZoneVisible(d);
@@ -354,7 +331,6 @@
   UI.on("focus-station", (station) => {
     const c = coordonnees(station);
     if (!c) return;
-    // Popup est ancrée à la station
     ouvrirPopup(station, c);
     map.flyTo({ center: c, zoom: Math.max(map.getZoom(), 14.5), duration: 900 });
   });
@@ -362,9 +338,6 @@
   UI.on("itineraire-affiche", tracerItineraire);
   UI.on("acpm-etape", ({ index, etapes }) => tracerACPM(etapes, index));
 
-  /* ---------------------------------------------------------------------
-     Graphe du métro (graphe.json, généré par graphe.js)
-     --------------------------------------------------------------------- */
   function afficherReseau({ sommets, aretes }) {
     const parId = new Map(sommets.map((s) => [s.id, s]));
     const lignesDe = (s) => [...new Set(s.lignes.map((l) => UI.ligne(l).id))];
@@ -376,7 +349,7 @@
         stop_lat: s.lat,
         stop_lon: s.lon,
         lignes: lignesDe(s),
-        couleur: UI.ligne(s.lignes[0]).couleur, // contour : première ligne de la station
+        couleur: UI.ligne(s.lignes[0]).couleur,
       }))
     );
     const traces = aretes.flatMap((a) => {

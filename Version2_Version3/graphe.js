@@ -1,160 +1,91 @@
-import { createReadStream } from 'fs';
-import { createInterface } from 'readline';
+// Construit graphe.json à partir des fichiers GTFS.
+// À lancer depuis la racine du projet : node Version2_Version3/graphe.js
 import { writeFile } from 'node:fs/promises';
-import  { estConnexe } from './connexite.js';
-import { extraire, heureEnSecondes } from './csv.js';
+import { construireVoisins, estConnexe } from './connexite.js';
+import { lireCsv, heureEnSecondes } from './csv.js';
 
-const lecteurLigneMetro = createInterface({ input: createReadStream('./routes.txt'), crlfDelay: Infinity });
 const lignesMetro = new Map();
-let entete = null;
-
-for await (const ligne of lecteurLigneMetro) {
-    const champs = extraire(ligne);
-    if (entete === null) {
-        entete = champs;
-        continue;
-    }
-
-    const r = {};
-
-    entete.forEach((nomChamp, index) => {
-        r[nomChamp] = champs[index];
-    });
-
-
+for await (const r of lireCsv('./routes.txt')) {
     if (r.route_type === '1' && r.agency_id === 'IDFM:Operator_100') {
         lignesMetro.set(r.route_id, r.route_short_name);
     }
 }
 
-const lecteurTrip = createInterface({ input: createReadStream('./trips.txt'), crlfDelay: Infinity });
 const trips = new Map();
-entete = null;
-
-
-for await (const ligne of lecteurTrip) {
-    const champs = extraire(ligne);
-    if (entete === null) {
-        entete = champs;
-        continue;
-    }
-
-    const t = {};
-
-    entete.forEach((nomChamp, index) => {
-        t[nomChamp] = champs[index];
-    });
-
+for await (const t of lireCsv('./trips.txt')) {
     if (lignesMetro.has(t.route_id)) {
         trips.set(t.trip_id, lignesMetro.get(t.route_id));
     }
 }
 
-const lecteurStopTime = createInterface({ input: createReadStream('./stop_times.txt'), crlfDelay: Infinity });
-entete = null;
 const stopTimes = new Map();
-
-for await (const ligne of lecteurStopTime) {
-    const champs = extraire(ligne);
-    if (entete === null) {
-        entete = champs;
-        continue;
+for await (const s of lireCsv('./stop_times.txt')) {
+    if (!trips.has(s.trip_id)) continue;
+    if (!stopTimes.has(s.trip_id)) {
+        stopTimes.set(s.trip_id, []);
     }
-
-    const stopTime = {};
-
-    entete.forEach((nomChamp, index) => {
-        stopTime[nomChamp] = champs[index];
+    stopTimes.get(s.trip_id).push({
+        sequence: Number(s.stop_sequence),
+        stopId: s.stop_id,
+        arrivee: heureEnSecondes(s.arrival_time),
+        depart: heureEnSecondes(s.departure_time),
     });
-
-    if (trips.has(stopTime.trip_id)) {
-        if (!stopTimes.has(stopTime.trip_id)) {
-            stopTimes.set(stopTime.trip_id, []);
-        }
-        stopTimes.get(stopTime.trip_id).push({
-            sequence: parseInt(stopTime.stop_sequence),
-            stop_id: stopTime.stop_id,
-            arrival_time: heureEnSecondes(stopTime.arrival_time),
-            departure_time: heureEnSecondes(stopTime.departure_time)
-        });
-    }
-}
-for (const arrets of stopTimes.values()) {
-    arrets.sort((a, b) => a.sequence - b.sequence);
 }
 
-const lecteurStop = createInterface({ input: createReadStream('./stops.txt'), crlfDelay: Infinity });
-entete = null;
 const stops = new Map();
-
-for await (const ligne of lecteurStop) {
-    const champs = extraire(ligne);
-    if (entete === null) {
-        entete = champs;
-        continue;
-    }
-
-    const st = {};
-
-    entete.forEach((nomChamp, index) => {
-        st[nomChamp] = champs[index];
-    });
-
-    stops.set(st.stop_id, {
-        stop_name: st.stop_name,
-        stop_lat: parseFloat(st.stop_lat),
-        stop_lon: parseFloat(st.stop_lon),
-        stop_station: st.parent_station || st.stop_id,
+for await (const s of lireCsv('./stops.txt')) {
+    stops.set(s.stop_id, {
+        nom: s.stop_name,
+        lat: Number(s.stop_lat),
+        lon: Number(s.stop_lon),
+        station: s.parent_station || s.stop_id,
     });
 }
 
 const aretes = new Map();
-for (const [trip_id, arets] of stopTimes.entries()) {
-    const ligne = trips.get(trip_id);
-    for (let i = 0; i < arets.length - 1; i++) {
-        const depart = arets[i];
-        const arrivee = arets[i + 1];
-        const a = stops.get(depart.stop_id).stop_station;
-        const b = stops.get(arrivee.stop_id).stop_station;
-        if (a === b) continue;
-            const [stationA, stationB] = [a, b].sort();
-            const cle = `${stationA}|${stationB}|${ligne}`;
-        const duree = arrivee.arrival_time - depart.departure_time;
+for (const [tripId, passages] of stopTimes) {
+    const ligne = trips.get(tripId);
+    passages.sort((a, b) => a.sequence - b.sequence);
 
-        if (!aretes.has(cle)) 
-            aretes.set(cle, { stationA, stationB, ligne, durees: [] });
-            aretes.get(cle).durees.push(duree);
+    for (let i = 0; i < passages.length - 1; i++) {
+        const depart = passages[i];
+        const arrivee = passages[i + 1];
+        const stationDepart = stops.get(depart.stopId).station;
+        const stationArrivee = stops.get(arrivee.stopId).station;
+        if (stationDepart === stationArrivee) continue;
+
+        const [a, b] = [stationDepart, stationArrivee].sort();
+        const cle = `${a}|${b}|${ligne}`;
+        if (!aretes.has(cle)) {
+            aretes.set(cle, { a, b, ligne, durees: [] });
         }
+        aretes.get(cle).durees.push(arrivee.arrivee - depart.depart);
+    }
 }
 
-for (const arete of aretes.values()) {
+function dureeLaPlusFrequente(durees) {
     const occurrences = new Map();
-        for (const d of arete.durees) {
-            if(occurrences.has(d)) {
-                occurrences.set(d, occurrences.get(d) + 1);
-            } else {
-                occurrences.set(d, 1);
-        }
+    for (const duree of durees) {
+        occurrences.set(duree, (occurrences.get(duree) || 0) + 1);
     }
 
-    let dureeMoyenne = 0;
-    let maxOccurrence = 0;
-
-    for (const [duree, occurrence] of occurrences.entries()) {
-        if (occurrence > maxOccurrence) {
-            maxOccurrence = occurrence;
-            dureeMoyenne = duree;
+    let resultat = 0;
+    let max = 0;
+    for (const [duree, nombre] of occurrences) {
+        if (nombre > max) {
+            max = nombre;
+            resultat = duree;
         }
     }
-    arete.duree = dureeMoyenne;
+    return resultat;
 }
 
 const sommets = new Map();
 for (const arete of aretes.values()) {
-    for (const id of [arete.stationA, arete.stationB]) {
+    for (const id of [arete.a, arete.b]) {
         if (!sommets.has(id)) {
-            const s = stops.get(id);
-            sommets.set(id, { id, nom: s.stop_name, lignes: new Set(), lat: s.stop_lat, lon: s.stop_lon });
+            const { nom, lat, lon } = stops.get(id);
+            sommets.set(id, { id, nom, lignes: new Set(), lat, lon });
         }
         sommets.get(id).lignes.add(arete.ligne);
     }
@@ -162,16 +93,9 @@ for (const arete of aretes.values()) {
 
 const graphe = {
     sommets: [...sommets.values()].map(s => ({ ...s, lignes: [...s.lignes] })),
-    aretes: [...aretes.values()].map(a => ({ a: a.stationA, b: a.stationB, ligne: a.ligne, duree: a.duree })),
+    aretes: [...aretes.values()].map(({ a, b, ligne, durees }) => ({ a, b, ligne, duree: dureeLaPlusFrequente(durees) })),
 };
 
 await writeFile('graphe.json', JSON.stringify(graphe, null, 2));
-console.log(graphe.sommets.length, graphe.aretes.length);
-
-const voisins = new Map();
-for (const s of graphe.sommets) voisins.set(s.id, []);
-for (const a of graphe.aretes) {
-    voisins.get(a.a).push({ id: a.b, ligne: a.ligne, duree: a.duree });
-    voisins.get(a.b).push({ id: a.a, ligne: a.ligne, duree: a.duree });
-}
-console.log('Le graphe est connexe :', estConnexe(voisins));
+console.log(`${graphe.sommets.length} stations, ${graphe.aretes.length} arêtes`);
+console.log('Le graphe est connexe :', estConnexe(construireVoisins(graphe)));

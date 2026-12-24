@@ -1,7 +1,6 @@
 (function () {
   "use strict";
 
-  // Fichiers produits par les scripts de Version2_Version3 (à lancer depuis la racine du projet)
   const FICHIER_GRAPHE = "graphe.json";
   const FICHIER_HORAIRES = "horaires.json";
   let promesseGraphe;
@@ -16,7 +15,7 @@
     });
   }
 
-  /** Coche les fichiers GTFS présents à la racine (requête HEAD : stop_times.txt n'est pas téléchargé). */
+  // Requête HEAD pour ne pas télécharger les gros fichiers
   window.verifierFichiersGTFS = function () {
     document.querySelectorAll("#fichiers-gtfs [data-fichier]").forEach(({ dataset }) => {
       const nom = dataset.fichier;
@@ -27,7 +26,6 @@
     });
   };
 
-  /** Charge une seule fois graphe.json : { sommets: [{ id, nom, lignes, lat, lon }], aretes: [{ a, b, ligne, duree }] }. */
   window.chargerGraphe = function () {
     if (!promesseGraphe) {
       promesseGraphe = chargerJson(FICHIER_GRAPHE)
@@ -41,7 +39,6 @@
     return promesseGraphe;
   };
 
-  /** Charge une seule fois horaires.json (quais, parcours, calendrier et correspondances). */
   window.chargerHoraires = function () {
     if (!promesseHoraires) {
       promesseHoraires = chargerJson(FICHIER_HORAIRES);

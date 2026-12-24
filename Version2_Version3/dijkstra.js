@@ -1,11 +1,10 @@
-// Plus court chemin (Dijkstra) sur le graphe orienté des quais.
-// Version 2 : durées fixes. Version 3 : horaires réels de horaires.json.
+// Dijkstra sur les quais. Version 2 : durées fixes, version 3 : horaires réels.
 const JOUR = 86400;
 const ALTERNATIVES_MAX = 3;
 
 export const estRer = ligne => /^[A-E]$/.test(ligne);
 
-// Tas binaire : priorité à l'heure la plus tôt, puis au moins de changements de ligne
+// Tas binaire trié par heure puis par nombre de changements
 class FileDePriorite {
     tas = [];
 
@@ -63,15 +62,15 @@ function dureeHabituelle(passages) {
         const duree = arrivee - depart;
         const n = (occurrences.get(duree) ?? 0) + 1;
         occurrences.set(duree, n);
-        if (n > max) [habituelle, max] = [duree, n];
+        if (n > max) {
+            max = n;
+            habituelle = duree;
+        }
     }
     return habituelle;
 }
 
-/**
- * sens = 1 : réseau normal. sens = -1 : réseau « en miroir » (arcs inversés, heures opposées),
- * sur lequel « arriver le plus tôt » revient à « partir le plus tard » dans le réseau normal.
- */
+// sens = -1 : réseau inversé (arcs et heures), utilisé pour "arriver avant"
 function construireQuais(horaires, durees, sens) {
     const quais = horaires.quais.map(([station, ligne, pmr]) =>
         ({ station, ligne, pmr: pmr === 1, trajets: new Map(), correspondances: [] }));
@@ -82,7 +81,10 @@ function construireQuais(horaires, durees, sens) {
         const listeCourses = courses.map(([service, depart, profil, profilArrivee = profil]) => {
             let departs = horaires.profils[profil].map(t => depart + t);
             let arrivees = horaires.profils[profilArrivee].map(t => depart + t);
-            if (sens < 0) [departs, arrivees] = [arrivees.map(t => -t).reverse(), departs.map(t => -t).reverse()];
+            if (sens < 0) {
+                const inverser = temps => temps.map(t => -t).reverse();
+                [departs, arrivees] = [inverser(arrivees), inverser(departs)];
+            }
             return { parcours, service: horaires.services[service], departs, arrivees };
         });
 
@@ -153,7 +155,7 @@ function premierDepart(passages, heure) {
     return gauche;
 }
 
-// La veille compte aussi : après minuit, ses courses sont notées 24:00, 25:00...
+// jours contient aussi la veille : après minuit ses courses sont notées 24:00, 25:00...
 function prochainPassage({ passages }, temps, jours, parcours) {
     let meilleur = null;
     for (const { decalage, date } of jours) {
@@ -171,10 +173,7 @@ function prochainPassage({ passages }, temps, jours, parcours) {
     return meilleur;
 }
 
-/**
- * Passages vers le quai voisin à partir de l'heure donnée. Avec l'option PMR, on en retient
- * un par parcours : on ne peut pas toujours changer de train à l'arrêt suivant.
- */
+// En PMR on garde un passage par parcours, car on ne peut pas toujours changer de train
 function passagesSuivants(trajet, temps, jours, parParcours) {
     if (!jours) {
         const passage = { depart: temps, arrivee: temps + trajet.duree };
@@ -200,14 +199,11 @@ function continuer(arc, temps, trajets) {
     };
 }
 
-/**
- * Dijkstra à deux critères : heure d'arrivée, puis nombre de changements de ligne.
- * Renvoie les arrivées qu'aucune autre ne bat à la fois sur les deux critères, de la plus
- * rapide à celle qui a le moins de changements (seulement la première si pareto = false).
- */
+// Critères : heure d'arrivée puis nombre de changements.
+// Si pareto est vrai, on continue pour trouver des trajets plus lents avec moins de changements.
 function dijkstra(quais, { sources, arrivees, heure, jours, pmr, autorise, pareto }) {
     const file = new FileDePriorite();
-    // Plus petit nombre de changements avec lequel chaque état a déjà été traité
+    // état -> nombre de changements
     const traites = new Map();
     const solutions = [];
     let limite = Infinity;
@@ -339,7 +335,7 @@ export function formaterHeure(secondes) {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-// Met le chemin au format attendu par l'interface (voir js/ui.js)
+// Met le chemin au format attendu par l'interface
 function decrireItineraire(reseau, chemin, heureDepart, avecHeures) {
     const station = quai => reseau.stations.get(reseau.quais[quai].station);
     const arret = (quai, temps) => ({ station: station(quai), ...(avecHeures && { heure: formaterHeure(temps) }) });
@@ -392,7 +388,6 @@ function decrireItineraire(reseau, chemin, heureDepart, avecHeures) {
     };
 }
 
-// Heure demandée et jours de service à consulter (la veille, le jour même et le lendemain)
 function lireHoraire(reseau, horaire) {
     const date = horaire.date.replaceAll('-', '');
     const { debut, fin } = reseau.periode;
@@ -407,7 +402,6 @@ function lireHoraire(reseau, horaire) {
     };
 }
 
-// Meilleur itinéraire selon le critère, sans les lignes exclues. Renvoie null s'il n'y en a pas.
 function calculer(reseau, requete, gares, lignesExclues, avecCompromis) {
     const { version, horaire, critere, pmr, rer } = requete;
     const moinsDeChangements = critere === 'correspondances';
@@ -457,7 +451,7 @@ function calculer(reseau, requete, gares, lignesExclues, avecCompromis) {
 
 const signature = itineraire => itineraire.etapes.filter(e => e.type === 'trajet').map(e => e.ligne).join('>');
 
-// Le meilleur itinéraire, puis des variantes raisonnables passant par d'autres lignes
+// Pour les alternatives, on relance la recherche en interdisant une ligne à la fois
 function proposerAlternatives(reseau, requete, gares) {
     const meilleur = calculer(reseau, requete, gares, new Set(), true);
     if (!meilleur) return null;
@@ -495,10 +489,6 @@ function quaisDeLaStation(reseau, { id }, { pmr, rer }) {
     return ouverts;
 }
 
-/**
- * Requête de l'interface : { version, depart, arrivee, critere: 'duree' | 'correspondances',
- * pmr, rer, alternatives, horaire: { type: 'depart' | 'arrivee', date: 'AAAA-MM-JJ', heure: 'HH:MM' } }
- */
 export function chercherItineraire(reseau, requete) {
     const { depart, arrivee } = requete;
     if (depart?.id === arrivee?.id) throw new Error('Les stations de départ et d\'arrivée sont identiques.');

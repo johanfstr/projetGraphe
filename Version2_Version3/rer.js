@@ -1,6 +1,6 @@
 import { estRer } from './dijkstra.js';
 
-/** Ajoute les gares et les tronçons du RER au graphe du métro, pour l'affichage sur le plan. */
+// Ajoute le RER au graphe du métro pour l'affichage sur le plan
 export function ajouterRer(graphe, horaires) {
     const sommets = new Map(graphe.sommets.map(s => [s.id, { ...s, lignes: [...s.lignes] }]));
     const gares = new Map(horaires.stations.map(s => [s.id, s]));

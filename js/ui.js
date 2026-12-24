@@ -1,25 +1,5 @@
-/* =========================================================================
-   Interface : navigation, panneaux, formulaires et affichage des résultats.
-
-   Ce fichier ne contient AUCUN algorithme de graphe. Les calculs se branchent
-   depuis js/main.js (ou un autre module) grâce à `UI.on(...)` :
-
-     UI.on("itineraire", (requete) => resultat | Promise<resultat>)
-     UI.on("connexite",  (requete) => resultat | Promise<resultat>)
-     UI.on("acpm",       (requete) => resultat | Promise<resultat>)
-
-   Formats attendus (durées en secondes) :
-     Station     { id, nom, lignes?: string[], lat?, lon?, pmr? }
-     Itinéraire  { duree, attente?, correspondances?, etapes: [
-                     { type: "trajet", ligne: "7", direction,
-                       depart: { station, heure? }, arrivee: { station, heure? },
-                       duree, arrets?: Station[] },
-                     { type: "correspondance", station, duree, attente? } ] }
-     Connexité   { connexe, sommetsAtteints, totalSommets, aretes?, tempsMs?,
-                   composantes: [{ taille, exemple? }] }
-     ACPM        { algorithme, poidsTotal, sommets, examinees?,
-                   etapes: [{ de: Station, a: Station, poids, ligne?, rejetee? }] }
-   ========================================================================= */
+// Interface : navigation, formulaires et affichage des résultats.
+// Les algorithmes sont branchés depuis main.js avec UI.on(...)
 (function () {
   "use strict";
 
@@ -68,12 +48,9 @@
   const ICONES_STATUT = { attente: "st-attente", encours: "st-encours", succes: "st-succes", echec: "st-echec" };
   const LIBELLES_STATUT = { attente: "en attente", encours: "en cours", succes: "réussi", echec: "échec" };
 
-  /* ---------------------------------------------------------------------
-     État et préférences
-     --------------------------------------------------------------------- */
   const CLE_PREFS = "med:preferences";
   const prefs = Object.assign(
-    { theme: "systeme", mouvementReduit: false, noms: true, sidebarReduite: null, version: "3" },
+    { theme: "systeme", noms: true, sidebarReduite: null, version: "3" },
     lireJSON(CLE_PREFS)
   );
 
@@ -101,9 +78,6 @@
     try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch { /* stockage indisponible */ }
   }
 
-  /* ---------------------------------------------------------------------
-     Événements
-     --------------------------------------------------------------------- */
   const gestionnaires = {};
   function on(nom, fn) {
     (gestionnaires[nom] = gestionnaires[nom] || []).push(fn);
@@ -115,9 +89,6 @@
   }
   const aGestionnaire = (nom) => (gestionnaires[nom] || []).length > 0;
 
-  /* ---------------------------------------------------------------------
-     Utilitaires
-     --------------------------------------------------------------------- */
   const echapper = (texte) => String(texte ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const normaliser = (texte) => String(texte ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -134,7 +105,7 @@
     return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
   }
 
-  // Poids d'arbre couvrant : on garde les secondes (un arrondi fausserait les cumuls)
+  // Pour l'arbre couvrant on garde les secondes, sinon les cumuls sont faux
   function formaterDureePrecise(secondes) {
     if (secondes == null || Number.isNaN(Number(secondes))) return "—";
     const s = Math.round(Number(secondes));
@@ -157,19 +128,19 @@
     return `<span class="ligne-pastille ${taille}" style="--c:${l.couleur};--t:${l.texte}" title="${/^[A-E]$/.test(l.id) ? "RER" : "Ligne"} ${echapper(l.id.replace(/(\d)B$/, "$1 bis"))}">${libelle}</span>`;
   }
 
+  function relancerAnimation(el, classe) {
+    el.classList.remove(classe);
+    el.getBoundingClientRect(); // force le recalcul pour que l'animation reparte
+    el.classList.add(classe);
+  }
+
   function majTexte(el, texte) {
     if (!el || el.textContent === texte) return;
     el.textContent = texte;
-    el.classList.remove("anim-texte");
-    void el.offsetWidth;
-    el.classList.add("anim-texte");
+    relancerAnimation(el, "anim-texte");
   }
 
-  function flash(el) {
-    el.classList.remove("valeur-maj");
-    void el.offsetWidth;
-    el.classList.add("valeur-maj");
-  }
+  const flash = (el) => relancerAnimation(el, "valeur-maj");
 
   function definirIconeStatut(svg, statut) {
     if (!svg) return;
@@ -177,9 +148,7 @@
     svg.dataset.statut = statut;
     svg.querySelector("use").setAttribute("href", `#${ICONES_STATUT[statut] || ICONES_STATUT.attente}`);
     if (precedent !== statut && (statut === "succes" || statut === "echec")) {
-      svg.classList.remove("pop");
-      void svg.getBoundingClientRect();
-      svg.classList.add("pop");
+      relancerAnimation(svg, "pop");
     }
   }
 
@@ -188,12 +157,8 @@
     bouton.setAttribute("aria-busy", String(actif));
   }
 
-  /* ---------------------------------------------------------------------
-     Disposition : barre latérale, panneau, navigation
-     --------------------------------------------------------------------- */
   const voile = $("#voile");
   const drawerCorps = $("#drawer-corps");
-  const btnPanneau = $("#btn-panneau");
   const btnReduire = $("#btn-reduire");
   const btnMenu = $("#btn-menu");
   const sections = $$(".panneau[data-panel]");
@@ -208,7 +173,7 @@
   }
   const emettreDisposition = () => {
     const d = disposition();
-    // Les notifications se centrent sur la partie visible de la carte
+    // Centre les notifications sur la partie visible de la carte
     const visible = window.innerWidth - d.gauche - d.droite;
     html.style.setProperty("--centre-carte", visible >= 360 ? `${Math.round(d.gauche + visible / 2)}px` : "50%");
     emettre("disposition", d);
@@ -217,8 +182,6 @@
   function basculerDrawer(ouvert = !etat.drawerOuvert) {
     etat.drawerOuvert = ouvert;
     corps.classList.toggle("drawer-ouvert", ouvert);
-    btnPanneau.setAttribute("aria-expanded", String(ouvert));
-    btnPanneau.dataset.tooltip = ouvert ? "Masquer le panneau (])" : "Afficher le panneau (])";
     if (ouvert && estMobile()) fermerSidebarMobile();
     emettreDisposition();
   }
@@ -247,6 +210,12 @@
     corps.classList.remove("sidebar-mobile-ouverte");
     voile.hidden = true;
     btnMenu.setAttribute("aria-expanded", "false");
+  }
+
+  function basculerSidebar() {
+    if (!estMobile()) reduireSidebar();
+    else if (etat.sidebarMobile) fermerSidebarMobile();
+    else ouvrirSidebarMobile();
   }
 
   function afficherPanneau(nom, { ouvrir = true } = {}) {
@@ -289,13 +258,9 @@
       else afficherPanneau(etat.panneau);
     });
 
-    btnPanneau.addEventListener("click", () => basculerDrawer());
     $("#btn-fermer-drawer").addEventListener("click", () => basculerDrawer(false));
     btnReduire.addEventListener("click", () => reduireSidebar());
-    btnMenu.addEventListener("click", () => {
-      if (estMobile()) etat.sidebarMobile ? fermerSidebarMobile() : ouvrirSidebarMobile();
-      else reduireSidebar();
-    });
+    btnMenu.addEventListener("click", basculerSidebar);
     voile.addEventListener("click", fermerSidebarMobile);
 
     let mobilePrecedent = estMobile();
@@ -327,16 +292,12 @@
     if (memoriser) { prefs.version = etat.version; sauverPrefs(); }
   }
 
-  /* ---------------------------------------------------------------------
-     Thème, accessibilité
-     --------------------------------------------------------------------- */
   const requeteSombre = window.matchMedia("(prefers-color-scheme: dark)");
 
   function appliquerTheme(choix, { memoriser = true } = {}) {
     prefs.theme = choix;
     const effectif = choix === "systeme" ? (requeteSombre.matches ? "dark" : "light") : choix;
     $$('input[name="theme"]').forEach((r) => { r.checked = r.value === choix; });
-    $("#btn-theme").dataset.tooltip = effectif === "dark" ? "Passer en thème clair" : "Passer en thème sombre";
     if (memoriser) sauverPrefs();
     if (html.dataset.theme === effectif) return;
 
@@ -347,42 +308,23 @@
     emettre("theme", effectif);
   }
 
-  function definirMouvementReduit(actif) {
-    prefs.mouvementReduit = actif;
-    html.classList.toggle("mouvement-reduit", actif);
-    $("#pref-mouvement").checked = actif;
-    sauverPrefs();
-  }
-
   function initialiserPreferences() {
-    $("#btn-theme").addEventListener("click", () => appliquerTheme(html.dataset.theme === "dark" ? "light" : "dark"));
     $$('input[name="theme"]').forEach((r) => r.addEventListener("change", () => appliquerTheme(r.value)));
     requeteSombre.addEventListener("change", () => { if (prefs.theme === "systeme") appliquerTheme("systeme", { memoriser: false }); });
 
-    $("#pref-mouvement").addEventListener("change", (e) => definirMouvementReduit(e.target.checked));
-    $("#pref-noms").addEventListener("change", (e) => definirCouche("noms", e.target.checked));
-
     appliquerTheme(prefs.theme, { memoriser: false });
-    definirMouvementReduit(Boolean(prefs.mouvementReduit));
     $("#pref-noms").checked = prefs.noms !== false;
   }
 
-  /* ---------------------------------------------------------------------
-     Couches de la carte
-     --------------------------------------------------------------------- */
   function definirCouche(couche, visible) {
     $$(`[data-couche="${couche}"]`).forEach((c) => { c.checked = visible; });
     if (couche === "noms") {
       prefs.noms = visible;
-      $("#pref-noms").checked = visible;
       sauverPrefs();
     }
     emettre("couche", { couche, visible });
   }
 
-  /* ---------------------------------------------------------------------
-     Menus déroulants
-     --------------------------------------------------------------------- */
   let menuOuvert = null;
 
   function ouvrirMenu(bouton, menu) {
@@ -407,14 +349,11 @@
     document.addEventListener("pointerdown", (e) => {
       if (menuOuvert && !menuOuvert.menu.contains(e.target) && !menuOuvert.bouton.contains(e.target)) fermerMenu();
     });
-    $$("[data-couche]", menu).forEach((c) => c.addEventListener("change", () => definirCouche(c.dataset.couche, c.checked)));
+    $$("[data-couche]").forEach((c) => c.addEventListener("change", () => definirCouche(c.dataset.couche, c.checked)));
     $("[data-couche='noms']", menu).checked = prefs.noms !== false;
     $("#btn-recentrer").addEventListener("click", () => emettre("recentrer"));
   }
 
-  /* ---------------------------------------------------------------------
-     Infobulles
-     --------------------------------------------------------------------- */
   const infobulle = $("#infobulle");
   let cibleInfobulle = null;
   let minuterieInfobulle = 0;
@@ -476,9 +415,6 @@
     document.addEventListener("scroll", masquerInfobulle, true);
   }
 
-  /* ---------------------------------------------------------------------
-     Notifications 
-     --------------------------------------------------------------------- */
   const conteneurToasts = $("#toasts");
   const ICONES_TOAST = { info: "i-info", succes: "i-succes", danger: "i-alerte", avert: "i-alerte" };
 
@@ -510,9 +446,6 @@
     setTimeout(retirer, 400);
   }
 
-  /* ---------------------------------------------------------------------
-     Raccourcis clavier
-     --------------------------------------------------------------------- */
   const modale = $("#modale-aide");
   let focusAvantModale = null;
 
@@ -534,7 +467,7 @@
       modale.classList.remove("est-sortie");
       if (focusAvantModale && focusAvantModale.isConnected) focusAvantModale.focus();
     };
-    // Repli si l'animation ne se termine pas (onglet en arrière-plan, animations suspendues)
+    // animationend ne se déclenche pas toujours (onglet en arrière-plan)
     modale.addEventListener("animationend", finir, { once: true });
     setTimeout(finir, 260);
   }
@@ -553,9 +486,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Stations et autocomplétion
-     --------------------------------------------------------------------- */
   function normaliserStation(s) {
     if (!s) return null;
     return {
@@ -669,9 +599,6 @@
     return { fermer };
   }
 
-  /* ---------------------------------------------------------------------
-     Formulaire d'itinéraire
-     --------------------------------------------------------------------- */
   const form = $("#form-itineraire");
   const champs = { depart: $("#depart"), arrivee: $("#arrivee") };
   const resultatsItineraire = $("#resultats-itineraire");
@@ -770,7 +697,7 @@
       const debut = performance.now();
       const resultat = await Promise.resolve().then(() => gestionnaires[nom][0](requete));
       const duree = performance.now() - debut;
-      await attendre(Math.max(0, 350 - duree)); // évite un flash du squelette
+      await attendre(Math.max(0, 350 - duree)); // évite un clignotement du chargement
       afficher(resultat, duree);
     } catch (erreur) {
       console.error(erreur);
@@ -809,7 +736,8 @@
     });
 
     $$("[data-choisir]").forEach((b) => b.addEventListener("click", () => {
-      etat.modeSelection === b.dataset.choisir ? terminerSelectionCarte() : demarrerSelectionCarte(b.dataset.choisir);
+      if (etat.modeSelection === b.dataset.choisir) terminerSelectionCarte();
+      else demarrerSelectionCarte(b.dataset.choisir);
     }));
     $("#btn-annuler-selection").addEventListener("click", terminerSelectionCarte);
 
@@ -836,12 +764,12 @@
         bouton: $("#btn-rechercher"),
         conteneur: resultatsItineraire,
         libelle: "Itinéraire",
-        afficher: (resultat) => afficherItineraires(resultat),
+        afficher: afficherItineraires,
       });
     });
   }
 
-  /* Sélection d'une station directement sur la carte */
+  // Choix d'une station en cliquant sur la carte
   const bandeau = $("#bandeau-selection");
 
   function demarrerSelectionCarte(nom) {
@@ -875,7 +803,7 @@
     return true;
   }
 
-  /** Appelé par la carte lors d'un clic sur une station. Renvoie true si le clic a été consommé. */
+  // Renvoie true si le clic sur la carte a servi à choisir une station
   function stationCliquee(station) {
     if (!etat.modeSelection) return false;
     const nom = etat.modeSelection;
@@ -885,9 +813,6 @@
     return true;
   }
 
-  /* ---------------------------------------------------------------------
-     Affichage d'un itinéraire
-     --------------------------------------------------------------------- */
   function afficherErreurItineraire(message) {
     $("[data-etat='erreur'] [data-message]", resultatsItineraire).textContent =
       message || "Aucun chemin ne relie ces deux stations avec les options choisies.";
@@ -1052,9 +977,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Connexité
-     --------------------------------------------------------------------- */
   const resultatsConnexite = $("#resultats-connexite");
 
   function afficherConnexite(r, dureeMesuree) {
@@ -1106,9 +1028,7 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Arbre couvrant de poids minimum + lecteur pas à pas
-     --------------------------------------------------------------------- */
+  // Arbre couvrant et lecture pas à pas
   const lecteur = $("#lecteur-acpm");
   const corpsEtapes = $("#acpm-etapes");
   const vitesse = $("#vitesse-acpm");
@@ -1251,9 +1171,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Réseau : lignes et stations
-     --------------------------------------------------------------------- */
   function rendreLignes() {
     $("#liste-lignes").innerHTML = LIGNES.map((l) => {
       const nom = l.id.replace(/(\d)B$/, "$1 bis");
@@ -1343,9 +1260,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Données GTFS et statuts
-     --------------------------------------------------------------------- */
   function rendreFichiers() {
     $("#fichiers-gtfs").innerHTML = FICHIERS_GTFS.map((f) => `
       <tr data-fichier="${f.nom}">
@@ -1369,9 +1283,6 @@
     $("[data-detail]", tr).textContent = detail || "";
   }
 
-  /* ---------------------------------------------------------------------
-     Recherche globale et raccourcis clavier
-     --------------------------------------------------------------------- */
   function initialiserRechercheGlobale() {
     const champ = $("#recherche-globale-champ");
     creerAutocompletion(champ, $("#recherche-globale-liste"), (station) => {
@@ -1388,9 +1299,8 @@
       if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         if (!modale.hidden) fermerAide();
-        else if (fermerMenu(true)) { /* menu fermé */ }
-        else if (terminerSelectionCarte()) { /* sélection annulée */ }
-        else if (etat.sidebarMobile) fermerSidebarMobile();
+        // Ces deux fonctions renvoient false s'il n'y avait rien à fermer
+        else if (!fermerMenu(true) && !terminerSelectionCarte()) fermerSidebarMobile();
         return;
       }
       const dansSaisie = e.target.closest("input, textarea, select, [contenteditable='true']");
@@ -1399,7 +1309,7 @@
 
       const actions = {
         "/": () => $("#recherche-globale-champ").focus(),
-        "[": () => (estMobile() ? (etat.sidebarMobile ? fermerSidebarMobile() : ouvrirSidebarMobile()) : reduireSidebar()),
+        "[": basculerSidebar,
         "]": () => basculerDrawer(),
         "?": ouvrirAide,
         i: () => { location.hash = "#/itineraire"; },
@@ -1418,9 +1328,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------
-     Initialisation
-     --------------------------------------------------------------------- */
   function initialiser() {
     initialiserPreferences();
     initialiserNavigation();
@@ -1444,12 +1351,8 @@
     allerEtape(0);
 
     requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove("preload")));
-
   }
 
-  /* ---------------------------------------------------------------------
-     API publique
-     --------------------------------------------------------------------- */
   window.UI = {
     ligne,
     pastille: pastilleLigne,
@@ -1457,29 +1360,23 @@
     toast,
     disposition,
     afficherPanneau,
-    definirVersion,
     get lignesVisibles() { return Array.from(etat.lignesVisibles); },
-
-    /** Remplace la liste des stations (autocomplétion, onglet Stations, sélection carte). */
     definirStations(liste) {
       etat.stations = (liste || []).map(normaliserStation).filter(Boolean).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
       $("#onglet-stations .badge").textContent = nombre(etat.stations.length);
       rendreStations();
     },
-    /** Statistiques du graphe : { stations, aretes, lignes }. */
     definirStatistiques(stats) {
       Object.entries(stats || {}).forEach(([cle, valeur]) => {
         $$(`[data-stat="${cle}"]`).forEach((el) => { el.textContent = nombre(valeur); flash(el); });
       });
     },
-    /** Nombre de stations par ligne : { "1": 25, "3B": 4, ... }. */
     definirStatsLignes(stats) {
       Object.entries(stats || {}).forEach(([id, n]) => { etat.statsLignes[ligne(id).id] = n; });
       rendreLignes();
     },
     selectionnerStation,
     stationCliquee,
-    /** statut : "attente" | "encours" | "succes" | "echec" */
     definirStatutFichier,
   };
 
